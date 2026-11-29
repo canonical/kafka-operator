@@ -30,7 +30,7 @@ from integration.k8s.helpers.jubilant import all_active_idle, check_logs, deploy
 logger = logging.getLogger(__name__)
 
 # FIXME: change non-amd64 channel to 4/stable when there is a stable release
-CHANNEL = "4/stable" if ARCHITECTURE == "amd64" else "arm64"
+CHANNEL = "4/stable" if ARCHITECTURE == "amd64" else "4/edge"
 CHARMCRAFT = os.environ.get("CHARMCRAFT_BIN", "charmcraft")
 
 

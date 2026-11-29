@@ -31,7 +31,7 @@ logger = logging.getLogger(__name__)
 
 pytestmark = pytest.mark.broker
 # FIXME: change non-amd64 channel to 4/stable when there is a stable release
-CHANNEL = "4/stable" if ARCHITECTURE == "amd64" else "arm64"
+CHANNEL = "4/stable" if ARCHITECTURE == "amd64" else "4/edge"
 
 
 def test_repack_charm(
