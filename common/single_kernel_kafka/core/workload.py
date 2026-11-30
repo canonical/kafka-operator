@@ -182,7 +182,7 @@ class ConnectPaths:
     @property
     def env(self) -> str:
         """Path to environment file."""
-        return "/etc/environment"
+        return f"{self.config_dir}/connect-env.sh"
 
     @property
     def plugins(self) -> str:
