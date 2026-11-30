@@ -144,7 +144,8 @@ jobs:
           - tls
           - plugins
           - provider
-          - upgrade
+          # FIXME: re-enable when there is an upgrade path for the 3 track.
+          # - upgrade
           - requirer
           - scaling
           - secrets

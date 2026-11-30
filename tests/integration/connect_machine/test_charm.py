@@ -33,7 +33,7 @@ def test_deploy_charms(
             kafka_connect_charm,
             application_name=APP_NAME,
             num_units=1,
-            series="noble",
+            series="jammy",
             config={"profile": "testing"},
             constraints=DEFAULT_CONSTRAINTS,
             revision=test_charm_revision,
