@@ -33,6 +33,10 @@ def workload(monkeypatch):
     monkeypatch.setattr(
         f"single_kernel_kafka.workload.ConnectWorkload{SUBSTRATE_CLS}.ls", Mock(return_value=[])
     )
+    monkeypatch.setattr(
+        f"single_kernel_kafka.workload.ConnectWorkload{SUBSTRATE_CLS}.check_colocation",
+        Mock(return_value=True),
+    )
     yield
 
 
