@@ -411,7 +411,9 @@ def test_dns_certificate(juju: JujuFixture):
         apps=[APP_NAME, ZK, TLS_NAME], idle_period=30, timeout=1200, status="active"
     )
 
-    root_ca = get_secret_by_label(juju, label="ca-certificates", owner=TLS_NAME)["ca-certificate"]
+    root_ca = get_secret_by_label(juju, label="active-ca-certificates", owner=TLS_NAME)[
+        "ca-certificate"
+    ]
 
     test_unit_name = juju.ext.model.applications[APP_NAME].units[0].name
     test_unit_hostname = get_unit_hostname(juju=juju, unit_name=test_unit_name).strip()
