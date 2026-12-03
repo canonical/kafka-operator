@@ -56,10 +56,7 @@ TLS_CONFIG = {"ca-common-name": "kafka"}
 
 def test_deploy_tls(juju: JujuFixture, kafka_charm):
     gather(
-        # FIXME (certs): Unpin the revision once the charm is fixed
-        juju.ext.model.deploy(
-            TLS_NAME, channel="edge", config=TLS_CONFIG, series="jammy", revision=163
-        ),
+        juju.ext.model.deploy(TLS_NAME, channel="1/stable", config=TLS_CONFIG),
         juju.ext.model.deploy(ZK, channel="edge", series="jammy", application_name=ZK),
         juju.ext.model.deploy(
             kafka_charm,
@@ -236,7 +233,7 @@ def test_truststore_live_reload(juju: JujuFixture):
     requirer = "other-req/0"
     test_msg = {"test": 123456}
 
-    juju.ext.model.deploy(TLS_NAME, channel="stable", application_name="other-ca", revision=155)
+    juju.ext.model.deploy(TLS_NAME, channel="1/stable", application_name="other-ca")
     juju.ext.model.deploy(
         TLS_REQUIRER, channel="stable", application_name="other-req", revision=102
     )
@@ -399,9 +396,7 @@ def test_dns_certificate(juju: JujuFixture):
     # re-set up TLS with DNS-only certs
     juju.ext.model.applications[APP_NAME].set_config({"certificate_include_ip_sans": "false"})
 
-    juju.ext.model.deploy(
-        TLS_NAME, channel="edge", config=TLS_CONFIG, series="jammy", revision=163
-    )
+    juju.ext.model.deploy(TLS_NAME, channel="1/stable", config=TLS_CONFIG)
 
     with juju.ext.fast_forward(fast_interval="60s"):
         juju.ext.model.add_relation(ZK, TLS_NAME)
