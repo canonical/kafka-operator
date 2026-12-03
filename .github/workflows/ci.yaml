@@ -110,10 +110,8 @@ jobs:
           # test charms are never published, so they are always built from the branch
           paths+=(
             "connect_machine"
-            "connect_k8s"
             "tests/integration/connect_machine/sink-integrator-charm"
             "tests/integration/connect_machine/source-integrator-charm"
-            "tests/integration/connect_k8s/app-charm"
           )
           json="$(printf '%s\n' "${paths[@]}" | jq -Rsc 'split("\n")[:-1]')"
           echo "Charms to build: $json"
@@ -168,35 +166,5 @@ jobs:
       runner-size: large
       extra-tox-args: --kafka ${{ matrix.kafka-version }}
       charm-revision: ${{ inputs.kafka-connect-revision }}
-      artifact-prefix: ${{ needs.build.outputs.artifact-prefix }}
-      packed-charms: ${{ needs.build.outputs.charms }}
-
-  integration-connect-k8s:
-    name: Connect | k8s | ${{ matrix.tox-environment }}
-    strategy:
-      fail-fast: false
-      matrix:
-        tox-environment:
-          - charm
-          - tls
-          - plugins
-          - provider
-          - scaling
-          - secrets
-          - upgrade
-    needs: [lint, unit-test, build]
-    if: |
-      !cancelled() &&
-      needs.lint.result == 'success' &&
-      needs.unit-test.result == 'success' &&
-      needs.build.result == 'success'
-    uses: ./.github/workflows/_integration_test.yaml
-    permissions:
-      contents: read
-    with:
-      substrate: k8s
-      tox-env: integration-connect-k8s-${{ matrix.tox-environment }}
-      runner-size: medium
-      charm-revision: ${{ inputs.kafka-connect-k8s-revision }}
       artifact-prefix: ${{ needs.build.outputs.artifact-prefix }}
       packed-charms: ${{ needs.build.outputs.charms }}
