@@ -24,6 +24,12 @@ configuration option, the charm can be deployed either as a single application r
 Kafka brokers and KRaft controllers, or as multiple applications with a separate controller cluster
 and broker cluster.
 
+```{note}
+The `roles` configuration is fixed when the application is first deployed. Changing it afterwards
+does not reconfigure the running cluster: the charm keeps using the deployment-time roles and
+reports a blocked status asking you to revert the change.
+```
+
 For this tutorial, we will deploy brokers separately. To deploy a cluster of three Apache Kafka
 brokers:
 
