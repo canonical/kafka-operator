@@ -89,7 +89,7 @@ class BrokerOperator(Object):
         self.controller_manager = ControllerManager(self.charm.state, self.workload)
 
         # Fast exit after workload instantiation, but before any event observer
-        if not any(role in self.charm.config.roles for role in [BROKER.value, CONTROLLER.value]):
+        if not any(role in self.charm.state.roles for role in [BROKER.value, CONTROLLER.value]):
             return
 
         self.health = KafkaHealth(self) if self.charm.substrate == "vm" else None

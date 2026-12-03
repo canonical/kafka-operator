@@ -147,9 +147,21 @@ class KafkaCharm(KafkaCharmBase):
     def _on_roles_changed(self, _):
         """Handler for `config_changed` events.
 
-        This handler is in charge of stopping the workloads, since the sub-operators would not
-        be instantiated if roles are changed.
+        Roles are fixed when the application is first deployed. Persist them at
+        that point and report a blocked status if they are changed afterwards.
+        This handler is also in charge of stopping the workloads, since the
+        sub-operators would not be instantiated if roles are changed.
         """
+        if self.unit.is_leader() and not self.state.deployed_roles:
+            self.state.cluster.update({"deployed-roles": self.state.roles})
+
+        if self.state.roles_changed:
+            logger.error(
+                "`roles` cannot be changed after deployment; revert to %r",
+                self.state.deployed_roles,
+            )
+            return
+
         if (
             not (self.state.runs_broker or self.state.runs_controller)
             and self.broker.workload.active()
@@ -219,6 +231,10 @@ class KafkaCharm(KafkaCharmBase):
         """Determine the unit status, respecting refresh higher priority statuses."""
         if self.refresh and self.refresh.unit_status_higher_priority:
             return self.refresh.unit_status_higher_priority
+
+        # Roles are fixed at deployment time, flag any later change.
+        if self.state.roles_changed:
+            return Status.ROLES_CHANGED.value.status
 
         # Scaling warning if auto balance is enabled.
         if (

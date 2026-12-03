@@ -394,6 +394,15 @@ class Status(Enum):
             "`roles=broker,controller`"
         ),
     )
+    ROLES_CHANGED = StatusLevel(
+        BlockedStatus("`roles` cannot be changed after deployment; revert the change"),
+        "ERROR",
+        expectations=(
+            "The `roles` charm configuration was changed after the application was "
+            "deployed. The roles are fixed at deployment time"
+        ),
+        actions=("Revert the `roles` configuration to the value used at deployment"),
+    )
     NO_CLUSTER_UUID = StatusLevel(WaitingStatus("waiting for cluster uuid"), "DEBUG")
     NO_BOOTSTRAP_CONTROLLER = StatusLevel(
         WaitingStatus("waiting for bootstrap controller"), "DEBUG"
