@@ -821,3 +821,38 @@ def test_on_remove_sysctl_is_deleted(ctx: Context, base_state: State):
 
     # Then
     patched_sysctl_remove.assert_called_once()
+
+
+def test_on_roles_changed_persists_deployed_roles(ctx: Context, base_state: State) -> None:
+    """Checks the roles used at deployment are persisted on the peer relation."""
+    # Given
+    cluster_peer = PeerRelation(PEER, PEER)
+    state_in = dataclasses.replace(base_state, relations=[cluster_peer])
+
+    # When
+    with ctx(ctx.on.config_changed(), state_in) as manager:
+        charm = cast(KafkaCharm, manager.charm)
+        charm._on_roles_changed(None)
+
+        # Then
+        assert charm.state.deployed_roles == "broker,controller"
+        assert not charm.state.roles_changed
+
+
+def test_roles_changed_is_ignored_and_blocks(ctx: Context, base_state: State) -> None:
+    """Checks changing `roles` after deployment is ignored and reported as blocked."""
+    # Given
+    cluster_peer = PeerRelation(PEER, PEER, local_app_data={"deployed-roles": "broker,controller"})
+    state_in = dataclasses.replace(
+        base_state, relations=[cluster_peer], config={"roles": "broker"}
+    )
+
+    # When
+    with ctx(ctx.on.config_changed(), state_in) as manager:
+        charm = cast(KafkaCharm, manager.charm)
+
+        # Then
+        assert charm.state.roles_changed
+        assert charm.state.roles == "broker,controller"
+        assert charm.state.runs_controller
+        assert charm._determine_unit_status() == Status.ROLES_CHANGED.value.status

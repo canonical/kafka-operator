@@ -74,7 +74,6 @@ class KafkaContext(Object):
     def __init__(self, charm: "KafkaCharm", substrate: Substrates):
         super().__init__(parent=charm, key="charm_state")
         self.substrate: Substrates = substrate
-        self.roles = charm.config.roles
         self.network_bandwidth = charm.config.network_bandwidth
         self.config = charm.config
 
@@ -625,6 +624,25 @@ class KafkaContext(Object):
             return Status.NO_BROKER_DATA
 
         return Status.ACTIVE
+
+    @property
+    def deployed_roles(self) -> str:
+        """The roles persisted when the application was first deployed."""
+        return self.cluster.relation_data.get("deployed-roles", "")
+
+    @property
+    def roles(self) -> str:
+        """The roles the application is running with.
+
+        Roles are pinned to the value persisted at deployment time, so changing
+        the `roles` config afterwards does not reconfigure the running cluster.
+        """
+        return self.deployed_roles or self.config.roles
+
+    @property
+    def roles_changed(self) -> bool:
+        """Whether the `roles` config differs from the value used at deployment."""
+        return bool(self.deployed_roles) and self.deployed_roles != self.config.roles
 
     @property
     def runs_balancer(self) -> bool:
