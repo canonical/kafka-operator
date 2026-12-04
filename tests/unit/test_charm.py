@@ -11,8 +11,10 @@ import pytest
 from common.single_kernel_kafka.core.literals import (
     CHARM_KEY,
     CONTAINER,
+    JMX_CC_PORT,
     JMX_EXPORTER_PORT,
     PEER,
+    PYTHON_EXPORTER_PORT,
     REL_NAME,
     TLS_RELATION,
     Status,
@@ -821,3 +823,40 @@ def test_on_remove_sysctl_is_deleted(ctx: Context, base_state: State):
 
     # Then
     patched_sysctl_remove.assert_called_once()
+
+
+@pytest.mark.parametrize(
+    "roles, expected_ports",
+    [
+        ("broker,controller", [JMX_EXPORTER_PORT, PYTHON_EXPORTER_PORT]),
+        (
+            "broker,controller,balancer",
+            [JMX_EXPORTER_PORT, JMX_CC_PORT, PYTHON_EXPORTER_PORT],
+        ),
+    ],
+)
+def test_metrics_endpoints_scrape_cruise_control_only_with_balancer_role(
+    ctx: Context, base_state: State, roles: str, expected_ports: list[int]
+) -> None:
+    """Checks Cruise Control metrics are only scraped when the balancer role runs."""
+    # Given
+    state_in = dataclasses.replace(base_state, config={"roles": roles})
+
+    # When
+    with ctx(ctx.on.collect_unit_status(), state_in) as manager:
+        charm = cast(KafkaCharm, manager.charm)
+
+        # Then
+        assert charm.metrics_ports == expected_ports
+        if SUBSTRATE == "k8s":
+            scraped_ports = [
+                int(target.rsplit(":", maxsplit=1)[1])
+                for job in charm.metrics_endpoint._jobs
+                for static_config in job["static_configs"]
+                for target in static_config["targets"]
+            ]
+        else:
+            scraped_ports = [
+                endpoint["port"] for endpoint in charm._grafana_agent._metrics_endpoints
+            ]
+        assert scraped_ports == expected_ports
