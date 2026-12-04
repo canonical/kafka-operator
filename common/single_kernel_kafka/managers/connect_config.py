@@ -10,10 +10,7 @@ import os
 from typing import cast
 
 from ..core.connect_models import ConnectContext
-from ..core.literals import (
-    JMX_EXPORTER_PORT,
-    ConnectLiterals,
-)
+from ..core.literals import ConnectLiterals
 from ..core.structured_config import ConnectCharmConfig
 from ..core.workload import WorkloadBase
 
@@ -148,7 +145,7 @@ class ConfigManager:
             return []
 
         return [
-            f"-javaagent:{self.workload.connect_paths.jmx_prometheus_javaagent}={JMX_EXPORTER_PORT}:{self.workload.connect_paths.jmx_prometheus_config}",
+            f"-javaagent:{self.workload.connect_paths.jmx_prometheus_javaagent}={ConnectLiterals.JMX_EXPORTER_PORT}:{self.workload.connect_paths.jmx_prometheus_config}",
         ]
 
     @property

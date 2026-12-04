@@ -38,7 +38,7 @@ def test_in_place_upgrade(
             channel=CHANNEL,
             application_name=APP_NAME,
             num_units=1,
-            series="noble",
+            series="jammy",
             constraints=DEFAULT_CONSTRAINTS,
         ),
         deploy_kafka(juju, kafka_version),

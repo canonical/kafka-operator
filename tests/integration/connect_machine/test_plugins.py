@@ -47,7 +47,7 @@ def test_build_and_deploy(
                 PLUGIN_RESOURCE_KEY: "./tests/integration/connect_machine/resources/FakeResource.tar"
             },
             num_units=1,
-            series="noble",
+            series="jammy",
             config={"profile": "testing"},
             constraints=DEFAULT_CONSTRAINTS,
             revision=test_charm_revision,

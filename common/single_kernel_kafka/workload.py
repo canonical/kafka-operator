@@ -151,6 +151,7 @@ class WorkloadMachine(WorkloadBase):
         updated_env = current_env | self.map_env(env_vars)
         content = "\n".join([f"{key}={value}" for key, value in updated_env.items()])
         self.write(content=content + "\n", path=self.connect_paths.env)
+        self.exec(f"chmod a+x {self.connect_paths.env}")
 
     @override
     def exec(
@@ -388,6 +389,17 @@ class ConnectWorkloadMachine(WorkloadMachine):
     def layer(self) -> pebble.Layer:
         raise NotImplementedError
 
+    def check_colocation(self) -> bool:
+        """Check if Kafka Connect is co-located correctly with Kafka or not."""
+        if self.installed and str(self.kafka.revision) != CHARMED_KAFKA_SNAP_REVISION:
+            logger.error(
+                f"Kafka Connect requires charmed-kafka snap rev. {CHARMED_KAFKA_SNAP_REVISION}, "
+                f"Kafka charm on this machine uses snap rev. {self.kafka.revision}"
+            )
+            return False
+
+        return True
+
 
 ### K8s Implementation
 
@@ -404,6 +416,7 @@ class WorkloadK8s(WorkloadBase):
 
         version = "4"
         revision = None
+        services = {}
 
     def __init__(self, container: Container | None) -> None:
         if not container:
@@ -849,6 +862,11 @@ class ConnectWorkloadK8s(WorkloadK8s):
             },
         }
         return pebble.Layer(layer_config)
+
+    def check_colocation(self) -> bool:
+        """Check if Kafka Connect is co-located correctly with Kafka or not."""
+        # N/A for k8s, always should pass.
+        return True
 
 
 KafkaWorkload = KafkaWorkloadMachine | KafkaWorkloadK8s

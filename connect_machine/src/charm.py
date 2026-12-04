@@ -14,6 +14,7 @@ from charms.rolling_ops.v0.rollingops import RollingOpsManager
 from ops import (
     CollectStatusEvent,
     EventBase,
+    InstallEvent,
     ModelError,
     StatusBase,
 )
@@ -108,8 +109,11 @@ class ConnectCharm(ConnectCharmBase):
             log_slots=[f"{SNAP_NAME}:connect-logs"],
         )
 
-    def _on_install(self, _) -> None:
+    def _on_install(self, event: InstallEvent) -> None:
         """Handler for `install` event."""
+        if not self.workload.check_colocation():
+            return
+
         if not self.workload.install():
             self._set_status(ConnectStatus.SNAP_NOT_INSTALLED)
             return
@@ -135,6 +139,10 @@ class ConnectCharm(ConnectCharmBase):
 
     def _on_collect_status(self, event: CollectStatusEvent):
         """Handler for `collect-status` event."""
+        if not self.workload.check_colocation():
+            event.add_status(ConnectStatus.CANNOT_COLOCATE.value.status)
+            return
+
         workload_status = (
             ConnectStatus.INSTALLING if not self.workload.installed else self.context.status
         )
@@ -154,11 +162,14 @@ class ConnectCharm(ConnectCharmBase):
                 self.context.worker_unit.should_restart = False
                 return
 
-    def reconcile(self) -> None:
+    def reconcile(self) -> None:  # noqa: C901
         """Substrate-agnostic method for startup/restarts/config-changes which orchestrates workload, managers and handlers.
 
         This method is safe to call and only triggers a workload restart if necessary.
         """
+        if not self.workload.check_colocation():
+            return
+
         if not self.connect_manager.plugin_path_initiated:
             self.connect_manager.init_plugin_path()
 

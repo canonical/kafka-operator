@@ -109,15 +109,9 @@ jobs:
           # if [ -z "$KAFKA_CONNECT_K8S_REVISION" ]; then paths+=("connect_k8s"); fi
           # test charms are never published, so they are always built from the branch
           paths+=(
-            "machine"
-            "k8s"
             "connect_machine"
-            "connect_k8s"
-            "tests/integration/machine/app-charm"
-            "tests/integration/k8s/app-charm"
             "tests/integration/connect_machine/sink-integrator-charm"
             "tests/integration/connect_machine/source-integrator-charm"
-            "tests/integration/connect_k8s/app-charm"
           )
           json="$(printf '%s\n' "${paths[@]}" | jq -Rsc 'split("\n")[:-1]')"
           echo "Charms to build: $json"
@@ -138,156 +132,6 @@ jobs:
       actions: read
       contents: read
 
-  integration-kafka-machine-single:
-    name: Kafka | machine | ${{ matrix.tox-environment }} | single
-    strategy:
-      fail-fast: false
-      matrix:
-        tox-environment:
-          - auto-balance
-          - charm
-          - provider
-          - provider-v1
-          - password-rotation
-          - tls
-          - refresh
-          - tls-complex
-          - kraft
-          - kraft-tls
-          - ha
-          - spaces
-          - terraform
-    needs: [lint, unit-test, build]
-    if: |
-      !cancelled() &&
-      needs.lint.result == 'success' &&
-      needs.unit-test.result == 'success' &&
-      needs.build.result == 'success'
-    uses: ./.github/workflows/_integration_test.yaml
-    permissions:
-      contents: read
-    with:
-      substrate: lxd
-      tox-env: integration-machine-${{ matrix.tox-environment }}
-      runner-size: large
-      extra-tox-args: --kraft-mode single
-      charm-revision: ${{ inputs.kafka-revision }}
-      artifact-prefix: ${{ needs.build.outputs.artifact-prefix }}
-      packed-charms: ${{ needs.build.outputs.charms }}
-
-  integration-kafka-machine-multi:
-    name: Kafka | machine | ${{ matrix.tox-environment }} | multi
-    strategy:
-      fail-fast: false
-      matrix:
-        tox-environment:
-          - auto-balance
-          - charm
-          - provider
-          - provider-v1
-          - password-rotation
-          - tls
-          - refresh
-          - tls-complex
-          - balancer-broker
-          - balancer-controller
-          - kraft
-          - kraft-tls
-          - ha
-          - ha-controller
-          - spaces
-          - oauth
-    needs: [lint, unit-test, build]
-    if: |
-      !cancelled() &&
-      needs.lint.result == 'success' &&
-      needs.unit-test.result == 'success' &&
-      needs.build.result == 'success'
-    uses: ./.github/workflows/_integration_test.yaml
-    permissions:
-      contents: read
-    with:
-      substrate: lxd
-      tox-env: integration-machine-${{ matrix.tox-environment }}
-      runner-size: xlarge
-      extra-tox-args: --kraft-mode multi
-      charm-revision: ${{ inputs.kafka-revision }}
-      artifact-prefix: ${{ needs.build.outputs.artifact-prefix }}
-      packed-charms: ${{ needs.build.outputs.charms }}
-
-  integration-kafka-k8s-single:
-    name: Kafka | k8s | ${{ matrix.tox-environment }} | single
-    strategy:
-      fail-fast: false
-      matrix:
-        tox-environment:
-          - auto-balance
-          - charm
-          - provider
-          - provider-v1
-          - password-rotation
-          - tls
-          - tls-complex
-          - kraft
-          - kraft-tls
-          - ha
-          - refresh
-    needs: [lint, unit-test, build]
-    if: |
-      !cancelled() &&
-      needs.lint.result == 'success' &&
-      needs.unit-test.result == 'success' &&
-      needs.build.result == 'success'
-    uses: ./.github/workflows/_integration_test.yaml
-    permissions:
-      contents: read
-    with:
-      substrate: k8s
-      tox-env: integration-k8s-${{ matrix.tox-environment }}
-      runner-size: large
-      extra-tox-args: --kraft-mode single
-      charm-revision: ${{ inputs.kafka-k8s-revision }}
-      artifact-prefix: ${{ needs.build.outputs.artifact-prefix }}
-      packed-charms: ${{ needs.build.outputs.charms }}
-
-  integration-kafka-k8s-multi:
-    name: Kafka | k8s | ${{ matrix.tox-environment }} | multi
-    strategy:
-      fail-fast: false
-      matrix:
-        tox-environment:
-          - auto-balance
-          - charm
-          - provider
-          - provider-v1
-          - password-rotation
-          - tls
-          - tls-complex
-          - balancer-broker
-          - balancer-controller
-          - kraft
-          - kraft-tls
-          - ha
-          - ha-controller
-          - refresh
-    needs: [lint, unit-test, build]
-    if: |
-      !cancelled() &&
-      needs.lint.result == 'success' &&
-      needs.unit-test.result == 'success' &&
-      needs.build.result == 'success'
-    uses: ./.github/workflows/_integration_test.yaml
-    permissions:
-      contents: read
-    with:
-      substrate: k8s
-      tox-env: integration-k8s-${{ matrix.tox-environment }}
-      runner-size: xlarge
-      extra-tox-args: --kraft-mode multi
-      charm-revision: ${{ inputs.kafka-k8s-revision }}
-      artifact-prefix: ${{ needs.build.outputs.artifact-prefix }}
-      packed-charms: ${{ needs.build.outputs.charms }}
-
   integration-connect-machine:
     name: Connect | machine | ${{ matrix.tox-environment }} | Kafka ${{ matrix.kafka-version }}
     strategy:
@@ -298,19 +142,15 @@ jobs:
           - tls
           - plugins
           - provider
-          - upgrade
+          # FIXME: re-enable when there is an upgrade path for the 3 track.
+          # - upgrade
           - requirer
           - scaling
           - secrets
           - terraform
+          - colocation
         kafka-version:
-        # TODO: re-enable when ZK snap issue with kernel 6.14+ is fixed
-        #  - "3"
-          - "4"
-        exclude:
-          # TF tests don't involve Kafka
-          - tox-environment: terraform
-            kafka-version: "3"
+         - "3"
     needs: [lint, unit-test, build]
     if: |
       !cancelled() &&
@@ -326,93 +166,5 @@ jobs:
       runner-size: large
       extra-tox-args: --kafka ${{ matrix.kafka-version }}
       charm-revision: ${{ inputs.kafka-connect-revision }}
-      artifact-prefix: ${{ needs.build.outputs.artifact-prefix }}
-      packed-charms: ${{ needs.build.outputs.charms }}
-
-  integration-connect-k8s:
-    name: Connect | k8s | ${{ matrix.tox-environment }}
-    strategy:
-      fail-fast: false
-      matrix:
-        tox-environment:
-          - charm
-          - tls
-          - plugins
-          - provider
-          - scaling
-          - secrets
-          - upgrade
-    needs: [lint, unit-test, build]
-    if: |
-      !cancelled() &&
-      needs.lint.result == 'success' &&
-      needs.unit-test.result == 'success' &&
-      needs.build.result == 'success'
-    uses: ./.github/workflows/_integration_test.yaml
-    permissions:
-      contents: read
-    with:
-      substrate: k8s
-      tox-env: integration-connect-k8s-${{ matrix.tox-environment }}
-      runner-size: medium
-      charm-revision: ${{ inputs.kafka-connect-k8s-revision }}
-      artifact-prefix: ${{ needs.build.outputs.artifact-prefix }}
-      packed-charms: ${{ needs.build.outputs.charms }}
-
-  integration-arm-machine-smoke:
-    name: ARM | machine | smoke | ${{ matrix.tox-environment }}
-    strategy:
-      fail-fast: false
-      matrix:
-        tox-environment:
-          - machine-charm
-          - machine-kraft
-          - machine-tls
-          - machine-balancer-controller
-          - connect-machine-plugins
-          - connect-machine-requirer
-    needs: [lint, unit-test, build]
-    if: |
-      !cancelled() &&
-      needs.lint.result == 'success' &&
-      needs.unit-test.result == 'success' &&
-      needs.build.result == 'success'
-    uses: ./.github/workflows/_integration_test.yaml
-    permissions:
-      contents: read
-    with:
-      substrate: lxd
-      tox-env: integration-${{ matrix.tox-environment }}
-      runner-size: large
-      runner-arch: arm64
-      artifact-prefix: ${{ needs.build.outputs.artifact-prefix }}
-      packed-charms: ${{ needs.build.outputs.charms }}
-
-  integration-arm-k8s-smoke:
-    name: ARM | k8s | smoke | ${{ matrix.tox-environment }}
-    strategy:
-      fail-fast: false
-      matrix:
-        tox-environment:
-          - k8s-charm
-          - k8s-kraft
-          - k8s-tls
-          - k8s-balancer-controller
-          - connect-k8s-plugins
-          - connect-k8s-provider
-    needs: [lint, unit-test, build]
-    if: |
-      !cancelled() &&
-      needs.lint.result == 'success' &&
-      needs.unit-test.result == 'success' &&
-      needs.build.result == 'success'
-    uses: ./.github/workflows/_integration_test.yaml
-    permissions:
-      contents: read
-    with:
-      substrate: k8s
-      tox-env: integration-${{ matrix.tox-environment }}
-      runner-size: large
-      runner-arch: arm64
       artifact-prefix: ${{ needs.build.outputs.artifact-prefix }}
       packed-charms: ${{ needs.build.outputs.charms }}

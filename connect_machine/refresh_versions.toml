@@ -1,13 +1,11 @@
 # https://canonical-charm-refresh.readthedocs-hosted.com/latest/refresh-versions-toml/
 
 charm_major = 1
-workload = "4.3.0"
+workload = "3.9.2"
 
 [snap]
 name = "charmed-kafka"
 
 [snap.revisions]
 # amd64
-x86_64 = "77"
-# arm64
-aarch64 = "76"
+x86_64 = "80"

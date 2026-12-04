@@ -55,7 +55,7 @@ def test_deploy_app_and_integrator(
         juju.ext.model.deploy(
             kafka_connect_charm,
             application_name=APP_NAME,
-            series="noble",
+            series="jammy",
             config={"profile": "testing"},
             constraints=DEFAULT_CONSTRAINTS,
             revision=test_charm_revision,

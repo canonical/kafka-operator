@@ -33,8 +33,8 @@ if SUBSTRATE == "vm":
     # '584792' refers to _daemon_, which do not exists on the storage-attached hook prior to the
     # snap install.
     # See https://snapcraft.io/docs/system-usernames.
-    USER_ID = 584792
-    USER_NAME = "_daemon_"
+    USER_ID = 584788
+    USER_NAME = "snap_daemon"
     GROUP = "root"
     # TODO: check if using `charm_refresh` internals is feasible for workload instead of these literals
     if os.path.exists("refresh_versions.toml"):
@@ -83,7 +83,7 @@ class ConnectLiterals:
 
     SERVICE_NAME = "connect-distributed"
     PLUGIN_RESOURCE_KEY = "connect-plugin"
-    JMX_EXPORTER_PORT = 9100
+    JMX_EXPORTER_PORT = 9103
     METRICS_RULES_DIR = "./src/alert_rules/prometheus"
     EMPTY_PLUGIN_CHECKSUM = "84ff92691f909a05b224e1c56abb4864f01b4f8e3c854e4bb4c7baf1d3f6d652"
 
@@ -571,6 +571,10 @@ class ConnectStatus(Enum):
     """Collection of possible statuses for the charm."""
 
     SNAP_NOT_INSTALLED = StatusLevel(BlockedStatus(f"unable to install {SNAP_NAME} snap"), "ERROR")
+    CANNOT_COLOCATE = StatusLevel(
+        BlockedStatus("unable to co-locate Kafka Connect with Kafka, revision mismatch detected"),
+        "ERROR",
+    )
     INSTALLING = StatusLevel(MaintenanceStatus(f"installing {SNAP_NAME}"), "DEBUG")
     MISSING_KAFKA = StatusLevel(BlockedStatus("application needs Kafka client relation"), "DEBUG")
     NO_KAFKA_CREDENTIALS = StatusLevel(
@@ -589,6 +593,6 @@ CONNECT_DEPENDENCIES = {
         "dependencies": {},  # do not need to check Kafka, backwards compatible since 0.10
         "name": "connect",
         "upgrade_supported": ">=3.9",
-        "version": "4.3.0",
+        "version": "3.9.2",
     },
 }

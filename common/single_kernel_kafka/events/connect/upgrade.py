@@ -70,6 +70,11 @@ class ConnectUpgradeMachine(DataUpgrade):
         if not self.charm.connect_manager.healthy:
             raise ClusterNotReadyError(message=default_message, cause="Cluster is not healthy")
 
+        if self.charm.workload.kafka.services.get("daemon", {}).get("active", False):
+            cause = "Kafka Connect is co-located with Kafka."
+            resolution = "Refresh the Kafka application instead."
+            raise ClusterNotReadyError(message=default_message, cause=cause, resolution=resolution)
+
     @override
     def build_upgrade_stack(self) -> list[int]:
         upgrade_stack = []
