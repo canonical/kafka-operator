@@ -92,7 +92,7 @@ make -f tests/tutorial/Makefile test-debug
 On failure you'll see output like:
 
 ```
-2026-04-11 20:13:23 Debug shell on multipass:ubuntu-24.04-64 for multipass:ubuntu-24.04-64:tests/tutorial/03_client
+2026-04-11 20:13:23 Debug shell on multipass:ubuntu-24.04-64 for multipass:ubuntu-24.04-64:tests/tutorial/integrate-with-client-applications
 2026-04-11 20:13:23   Address: 10.189.154.39:22
 2026-04-11 20:13:23   User:    root
 2026-04-11 20:13:23   Password: 6d11d3739e023950
@@ -104,7 +104,7 @@ Use those credentials to SSH in:
 ssh root@10.189.154.39     # password from the output above
 cd /charmed-kafka
 juju status                 # inspect the model
-bash tests/tutorial/03_client.sh   # re-run the failing script
+bash tests/tutorial/integrate-with-client-applications.sh   # re-run the failing script
 ```
 
 When done, exit the shell. Spread runs the remaining stages and tears down
@@ -127,7 +127,7 @@ spread -vv multipass:ubuntu-24.04-64:tests/tutorial/
 spread -vv -debug multipass:ubuntu-24.04-64:tests/tutorial/
 
 # Run a single stage:
-spread -abend -vv multipass:ubuntu-24.04-64:tests/tutorial/02_deploy
+spread -abend -vv multipass:ubuntu-24.04-64:tests/tutorial/deploy
 ```
 
 Resource defaults (override with env vars):
