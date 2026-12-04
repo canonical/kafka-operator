@@ -76,12 +76,14 @@ failure — more useful during local development.
 | `tox -e tutorial` / `make … test-continue` | `-vv`               | Run all stages even if earlier ones fail (CI default)         |
 | `tox -e tutorial-extract` / `make … extract` | —                 | Generate scripts only (no Spread run)                         |
 | `make … test`                              | `-abend -vv`        | Abort on first failure, tear down VM                          |
-| `make … test-debug`                        | `-abend -vv -debug` | Abort on first failure, drop into an interactive VM shell     |
+| `make … test-debug`                        | `-vv -debug`        | Drop into an interactive VM shell on failure                  |
 
 **`test-debug`** is the most useful mode during development. When a step fails,
 Spread pauses and prints SSH credentials for the VM. You can SSH in, inspect
 `juju status`, read logs, re-run commands by hand, then type `exit` (or
-`Ctrl+D`) to let Spread clean up. Example:
+`Ctrl+D`) to let Spread continue. Spread does not accept `-abend` together
+with `-debug`, so after you exit the shell it runs the remaining stages and
+then tears down the VM. Example:
 
 ```bash
 make -f tests/tutorial/Makefile test-debug
@@ -90,7 +92,7 @@ make -f tests/tutorial/Makefile test-debug
 On failure you'll see output like:
 
 ```
-2026-04-11 20:13:23 Debug shell on multipass:ubuntu-24.04-64 for multipass:ubuntu-24.04-64:tests/tutorial/03_client
+2026-04-11 20:13:23 Debug shell on multipass:ubuntu-24.04-64 for multipass:ubuntu-24.04-64:tests/tutorial/integrate-with-client-applications
 2026-04-11 20:13:23   Address: 10.189.154.39:22
 2026-04-11 20:13:23   User:    root
 2026-04-11 20:13:23   Password: 6d11d3739e023950
@@ -102,10 +104,13 @@ Use those credentials to SSH in:
 ssh root@10.189.154.39     # password from the output above
 cd /charmed-kafka
 juju status                 # inspect the model
-bash tests/tutorial/03_client.sh   # re-run the failing script
+bash tests/tutorial/integrate-with-client-applications.sh   # re-run the failing script
 ```
 
-When done, exit the shell and Spread will tear down the VM.
+When done, exit the shell. Spread runs the remaining stages and tears down
+the VM. To keep the VM after the run, add `-reuse`, for example
+`make -f tests/tutorial/Makefile SPREAD="spread -reuse" test-debug`, and
+remove it later by running `spread -discard` from the project root.
 
 ### Running directly with `spread`
 
@@ -118,11 +123,14 @@ spread -abend -vv multipass:ubuntu-24.04-64:tests/tutorial/
 # Run all stages regardless of failures:
 spread -vv multipass:ubuntu-24.04-64:tests/tutorial/
 
-# Debug mode — interactive shell on failure:
-spread -abend -vv -debug multipass:ubuntu-24.04-64:tests/tutorial/
+# Debug mode — interactive shell on failure (cannot be combined with -abend):
+spread -vv -debug multipass:ubuntu-24.04-64:tests/tutorial/
+
+# Collect failure logs of every stage into ./.spread-artifacts:
+spread -vv -artifacts=./.spread-artifacts multipass:ubuntu-24.04-64:tests/tutorial/
 
 # Run a single stage:
-spread -abend -vv -debug multipass:ubuntu-24.04-64:tests/tutorial/02_deploy
+spread -abend -vv multipass:ubuntu-24.04-64:tests/tutorial/deploy
 ```
 
 Resource defaults (override with env vars):
@@ -132,6 +140,59 @@ Resource defaults (override with env vars):
 | `SPREAD_VM_CPUS`  | `8`     | Multipass VM CPU count |
 | `SPREAD_VM_MEM`   | `16G`   | Multipass VM RAM       |
 | `SPREAD_VM_DISK`  | `50G`   | Multipass VM disk      |
+
+## Memory report
+
+The suite measures the RAM used by the whole test VM (the Juju controller,
+the LXD containers and all units) as `MemTotal - MemAvailable`, every 10
+seconds. `tests/tutorial/memory-monitor.sh` runs as a systemd unit inside the
+VM and keeps the peak for each stage (Spread task) and for the whole run.
+
+The full report is printed at the end of the run, just before the Spread
+summary. It lists the peak for every stage, the overall peak with its stage
+and time, and the VM memory size. When a stage fails, the memory report is
+also part of the collected logs (see below).
+
+Notes:
+
+- Spikes shorter than the sampling interval may be missed.
+- If the peak reaches 95% of the VM memory, the report warns that the VM size
+  capped the result. Raise `SPREAD_VM_MEM` and re-run to measure the real
+  requirement.
+
+## Logs on failure
+
+When a stage fails, Spread runs the suite's `debug-each` script, which calls
+`tests/tutorial/collect-logs.sh` inside the VM. It gathers:
+
+| File                           | Content                                              |
+|--------------------------------|------------------------------------------------------|
+| `juju-status-<model>.txt`      | `juju status --relations --storage` of every model   |
+| `juju-debug-log-<model>.txt`   | Full `juju debug-log --replay --no-tail`             |
+| `memory-report.txt`            | Memory peaks recorded so far                         |
+| `system.txt`                   | `free -m`, `df -h /` and OOM events from `dmesg`     |
+
+The Spread log shows a condensed version: the `juju status`, the last 5000
+lines of `juju debug-log` (override with `TUTORIAL_DEBUG_LOG_TAIL`), and the
+memory and system information.
+
+The files are registered as task artifacts (`artifacts: [logs]` in the
+generated `task.yaml`), so Spread copies them out of the VM before it is
+destroyed. They are saved on the host under:
+
+```text
+.spread-artifacts/multipass:ubuntu-24.04-64:tests/tutorial/<stage>/logs/
+```
+
+`tox -e tutorial` and the Makefile `test*` targets pass `-artifacts` for you
+and clear the directory first. In CI, the workflow packs this directory and
+uploads it as the `tutorial-logs` workflow artifact, also when the job fails.
+
+With `-abend` (`make … test`), Spread stops at the first failure without
+fetching artifacts or running restore scripts, so only the condensed output in
+the Spread log is kept. The memory report is then printed by the backend
+`discard` script, visible with `-vv`. Use `make … test-continue` to keep the
+log files, or add `-reuse` to keep the VM.
 
 ## CI
 
@@ -143,6 +204,8 @@ Tutorial tests run automatically in GitHub Actions via
 - **Runner**: self-hosted `xlarge` with KVM support (required by Multipass).
 - **Mode**: continue (`-vv`, no `-abend`) — runs all stages and reports
   all failures.
+- **Logs**: the `tutorial-logs` artifact holds the logs of failed stages
+  (see [Logs on failure](#logs-on-failure)).
 - **Promotion gate**: the `promote.yaml` workflow calls `tutorial-tests.yaml`
   when promoting from `beta` to `candidate`.
 
