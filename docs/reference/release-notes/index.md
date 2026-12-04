@@ -12,6 +12,7 @@ See all [Machine releases](reference-release-notes-machine-index).
 
 ## Kubernetes releases
 
+- [Revision 111](reference-release-notes-k8s-revision-111)
 - [Revision 82](reference-release-notes-k8s-revision-82)
 - [Revision 56/51](reference-release-notes-revision-56-51)
 
