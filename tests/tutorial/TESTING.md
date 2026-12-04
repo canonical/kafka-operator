@@ -185,7 +185,8 @@ destroyed. They are saved on the host under:
 ```
 
 `tox -e tutorial` and the Makefile `test*` targets pass `-artifacts` for you
-and clear the directory first.
+and clear the directory first. In CI, the workflow packs this directory and
+uploads it as the `tutorial-logs` workflow artifact, also when the job fails.
 
 With `-abend` (`make … test`), Spread stops at the first failure without
 fetching artifacts or running restore scripts, so only the condensed output in
@@ -203,6 +204,8 @@ Tutorial tests run automatically in GitHub Actions via
 - **Runner**: self-hosted `xlarge` with KVM support (required by Multipass).
 - **Mode**: continue (`-vv`, no `-abend`) — runs all stages and reports
   all failures.
+- **Logs**: the `tutorial-logs` artifact holds the logs of failed stages
+  (see [Logs on failure](#logs-on-failure)).
 - **Promotion gate**: the `promote.yaml` workflow calls `tutorial-tests.yaml`
   when promoting from `beta` to `candidate`.
 
