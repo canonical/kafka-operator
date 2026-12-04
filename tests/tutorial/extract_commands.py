@@ -457,6 +457,8 @@ def build_task_yaml(script_path: str, heading: str, meta: dict[str, str]) -> str
         f'summary: "{summary}"\n'
         f"priority: {priority}\n"
         f"kill-timeout: {kill_timeout}\n"
+        f"artifacts:\n"
+        f"  - logs\n"
         f"execute: |\n"
         f'  bash "$SPREAD_PATH/{script_path}"\n'
     )

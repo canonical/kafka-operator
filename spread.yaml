@@ -3,6 +3,10 @@ project: charmed-kafka-docs-tutorial
 # The project root is mirrored to this path inside the test VM.
 path: /charmed-kafka
 
+# Do not ship results of previous runs into the VM.
+exclude:
+  - .spread-artifacts
+
 backends:
   multipass:
     type: adhoc
@@ -48,7 +52,10 @@ suites:
       mkdir -p /root/.local/share/juju
       bash "$SPREAD_PATH/tests/tutorial/memory-monitor.sh" start
     prepare-each: |
+      rm -rf "$SPREAD_PATH/$SPREAD_TASK/logs"
       bash "$SPREAD_PATH/tests/tutorial/memory-monitor.sh" mark "$SPREAD_TASK"
     restore: |
       bash "$SPREAD_PATH/tests/tutorial/memory-monitor.sh" stop
       bash "$SPREAD_PATH/tests/tutorial/memory-monitor.sh" report
+    debug-each: |
+      bash "$SPREAD_PATH/tests/tutorial/collect-logs.sh" "$SPREAD_PATH/$SPREAD_TASK/logs"
