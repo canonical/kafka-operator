@@ -1,0 +1,103 @@
+# Copyright 2026 Canonical Ltd.
+# See LICENSE file for licensing details.
+
+# Run a single integration test environment on demand, and open a tmate session
+# on the runner if it fails so the deployment can be inspected live.
+name: Debug integration test
+
+on:
+  workflow_dispatch:
+    inputs:
+      tox-env:
+        description: Full tox environment name, e.g. `integration-machine-charm`
+        required: true
+        type: string
+      substrate:
+        description: Test substrate
+        required: true
+        type: choice
+        options:
+          - lxd
+          - k8s
+      extra-tox-args:
+        description: |
+          Space-separated arguments appended to the pytest invocation, e.g.
+          `--kraft-mode multi` or `--kafka 4`
+        required: false
+        default: ''
+        type: string
+      charm-revision:
+        description: Charmhub revision of the charm under test (deploys from the store instead of the local build)
+        required: false
+        default: ''
+        type: string
+      runner-size:
+        description: Size of the self-hosted runner
+        required: false
+        default: large
+        type: choice
+        options:
+          - medium
+          - large
+          - xlarge
+      runner-arch:
+        description: Architecture of the runner
+        required: false
+        default: amd64
+        type: choice
+        options:
+          - amd64
+          - arm64
+      debug-on-failure:
+        description: Open a tmate session on the runner if the test fails
+        required: false
+        default: true
+        type: boolean
+      tmate-timeout:
+        description: Minutes to keep the tmate session open
+        required: false
+        default: 60
+        type: number
+
+run-name: "Debug ${{ inputs.tox-env }} ${{ inputs.extra-tox-args }} (${{ inputs.substrate }}, ${{ inputs.runner-arch }})"
+
+jobs:
+  build:
+    strategy:
+      matrix:
+        path:
+          - machine
+          - k8s
+          - connect_machine
+          - connect_k8s
+          - tests/integration/machine/app-charm
+          - tests/integration/k8s/app-charm
+          - tests/integration/connect_machine/sink-integrator-charm
+          - tests/integration/connect_machine/source-integrator-charm
+          - tests/integration/connect_k8s/app-charm
+    name: Build charm | ${{ matrix.path }}
+    uses: canonical/data-platform-workflows/.github/workflows/build_charm.yaml@v56
+    with:
+      path-to-charm-directory: ${{ matrix.path }}
+      cache: false
+    permissions:
+      actions: read
+      contents: read
+
+  integration-test:
+    name: Debug | ${{ inputs.tox-env }}
+    needs: [build]
+    uses: ./.github/workflows/_integration_test.yaml
+    permissions:
+      contents: read
+    with:
+      substrate: ${{ inputs.substrate }}
+      tox-env: ${{ inputs.tox-env }}
+      extra-tox-args: ${{ inputs.extra-tox-args }}
+      charm-revision: ${{ inputs.charm-revision }}
+      runner-size: ${{ inputs.runner-size }}
+      runner-arch: ${{ inputs.runner-arch }}
+      artifact-prefix: ${{ needs.build.outputs.artifact-prefix }}
+      packed-charms: ${{ needs.build.outputs.charms }}
+      debug-on-failure: ${{ inputs.debug-on-failure }}
+      tmate-timeout: ${{ inputs.tmate-timeout }}

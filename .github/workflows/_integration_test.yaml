@@ -48,6 +48,19 @@ on:
         required: false
         default: amd64
         type: string
+      debug-on-failure:
+        description: |
+          Open a tmate session on the runner if any step fails, so the
+          environment (juju models, LXD containers, k8s pods) can be inspected.
+          Only the user who triggered the run can connect.
+        required: false
+        default: false
+        type: boolean
+      tmate-timeout:
+        description: Minutes to keep the tmate session open when `debug-on-failure` is set
+        required: false
+        default: 60
+        type: number
 
 env:
   # Nightly runs exercise unstable tests too; everything else skips them.
@@ -63,7 +76,8 @@ jobs:
     permissions:
       contents: read
     runs-on: ${{ format('self-hosted-linux-{0}-noble-{1}', inputs.runner-arch, inputs.runner-size) }}
-    timeout-minutes: 150
+    # Leave headroom for the tmate session when debugging.
+    timeout-minutes: ${{ inputs.debug-on-failure && 360 || 150 }}
     env:
       # Workspace-relative rather than `~/logs`: actions/upload-artifact globs
       # its `path` and does not expand `~`.
@@ -144,3 +158,9 @@ jobs:
           name: ${{ steps.log-artifact.outputs.name }}
           path: logs/
           if-no-files-found: warn
+      # Runs after the logs are uploaded so they are available even if the
+      # session is cancelled.
+      - name: Setup tmate session
+        if: ${{ failure() && inputs.debug-on-failure }}
+        timeout-minutes: ${{ inputs.tmate-timeout }}
+        uses: canonical/action-tmate@main

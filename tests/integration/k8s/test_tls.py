@@ -362,12 +362,11 @@ def test_kafka_tls_scaling(juju: jubilant.Juju, kafka_apps):
         delay=3,
         successes=15,
         timeout=2000,
+        error=jubilant.any_error,
     )
 
     with fast_forward(juju, fast_interval="20s"):
         time.sleep(90)
-
-    # TODO
 
     kafka_address = get_address(juju=juju, app_name=APP_NAME, unit_num=2)
     assert check_tls(
