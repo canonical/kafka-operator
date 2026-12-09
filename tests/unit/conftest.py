@@ -261,6 +261,17 @@ def patched_node_port():
 
 
 @pytest.fixture(autouse=True)
+def patched_reconcile_services():
+    if SUBSTRATE == "k8s":
+        with patch(
+            "single_kernel_kafka.managers.k8s.K8sManager.reconcile_services",
+        ) as patched_reconcile_services:
+            yield patched_reconcile_services
+    else:
+        yield
+
+
+@pytest.fixture(autouse=True)
 def patched_snap(monkeypatch):
     cache = Mock()
     snap_mock = Mock()

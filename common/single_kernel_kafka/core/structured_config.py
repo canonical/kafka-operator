@@ -192,8 +192,8 @@ class CharmConfig(BaseConfigModel):
         if SUBSTRATE == "vm":
             return
 
-        if value not in ["false", "nodeport"]:
-            raise ValueError("Value not one of 'false' or 'nodeport'")
+        if value not in ["false", "nodeport", "loadbalancer"]:
+            raise ValueError("Value not one of 'false', 'nodeport', or 'loadbalancer'")
 
         if value == "false":
             return

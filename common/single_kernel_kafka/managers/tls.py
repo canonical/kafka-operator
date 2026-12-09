@@ -93,6 +93,12 @@ class KafkaSansBuilder(SansBuilderBase):
                     for ip in [
                         str(self.state.bind_address),
                         self.state.unit_broker.node_ip,
+                        # only query the K8s API for the LB when it's actually in use
+                        (
+                            self.state.unit_broker.load_balancer_ip
+                            if self.config.expose_external == "loadbalancer"
+                            else ""
+                        ),
                     ]
                     if ip
                 ),

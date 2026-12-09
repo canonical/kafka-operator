@@ -1247,6 +1247,19 @@ class KafkaBroker(RelationState):
         """
         return self.k8s.get_node_ip(self.pod_name)
 
+    @cached_property
+    def load_balancer_ip(self) -> str:
+        """The external IP address of the unit's dedicated LoadBalancer service.
+
+        Empty string if not running on K8s, or if the LoadBalancer is not yet provisioned.
+
+        K8s-only.
+        """
+        if self.substrate != "k8s":
+            return ""
+
+        return self.k8s.get_load_balancer_ip()
+
     @property
     def metadata_directory_id(self) -> str:
         """Directory ID of the node as saved in `meta.properties`."""

@@ -404,14 +404,25 @@ class KafkaContext(Object):
     )
     def bootstrap_servers_external(self) -> str:
         """Comma-delimited string of `bootstrap-server` for external access."""
-        return ",".join(
-            sorted(
-                {
-                    f"{broker.node_ip}:{self.unit_broker.k8s.get_bootstrap_nodeport(self.default_auth)}"
-                    for broker in self.brokers
-                }
+        if self.config.expose_external == "nodeport":
+            return ",".join(
+                sorted(
+                    {
+                        f"{broker.node_ip}:{self.unit_broker.k8s.get_bootstrap_nodeport(self.default_auth)}"
+                        for broker in self.brokers
+                    }
+                )
             )
-        )
+        else:
+            return ",".join(
+                sorted(
+                    {
+                        f"{broker.load_balancer_ip}:{SECURITY_PROTOCOL_PORTS[self.default_auth].client}"
+                        for broker in self.brokers
+                        if broker.load_balancer_ip
+                    }
+                )
+            )
 
     def bootstrap_server_client(self, client_relation: Relation) -> str:
         """The current Kafka uris for a given client relation taking network bindings into account.
@@ -422,7 +433,10 @@ class KafkaContext(Object):
         if not self.peer_relation:
             return ""
 
-        if self.config.expose_external:  # implicitly checks for k8s in structured_config
+        same_model = client_relation.remote_model.uuid == self.model.uuid
+        if (
+            self.config.expose_external and not same_model
+        ):  # implicitly checks for k8s in structured_config
             # service might not be created yet by the broker
             try:
                 return self.bootstrap_servers_external

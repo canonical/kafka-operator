@@ -532,7 +532,14 @@ class BrokerOperator(Object):
         if not self.charm.substrate == "k8s":
             return
 
-        if self.charm.config.expose_external:
+        if self.charm.unit.is_leader():
+            self.k8s_manager.reconcile_services(
+                mode=self.charm.config.expose_external,
+                pod_names=[broker.pod_name for broker in self.charm.state.brokers],
+                auth_maps=self.charm.state.enabled_auth,
+            )
+
+        if self.charm.config.expose_external == "nodeport":
             # every unit attempts to create a bootstrap service
             # if exists, will silently continue
             self.k8s_manager.apply_service(service=self.k8s_manager.build_bootstrap_services())
@@ -541,6 +548,13 @@ class BrokerOperator(Object):
             for auth in self.charm.state.enabled_auth:
                 listener_service = self.k8s_manager.build_listener_service(auth)
                 self.k8s_manager.apply_service(service=listener_service)
+        elif self.charm.config.expose_external == "loadbalancer":
+            # K8s rejects Services without ports
+            if not (enabled_auth := self.charm.state.enabled_auth):
+                return
+
+            service = self.k8s_manager.build_load_balancer_service(auth_maps=enabled_auth)
+            self.k8s_manager.apply_service(service=service)
 
     def update_peer_cluster_data(self) -> None:
         """Writes updated relation data to other peer_cluster apps."""

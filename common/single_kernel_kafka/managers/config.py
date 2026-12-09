@@ -165,10 +165,15 @@ class Listener:
     @property
     def advertised_listener(self) -> str:
         """Return `name://host:port`."""
-        if self.scope == "EXTERNAL":
+        if self.scope != "EXTERNAL":
+            return f"{self.name}://{self.host}:{self.port}"
+
+        if self.node_port:
             return f"{self.name}://{self.host}:{self.node_port}"
 
-        return f"{self.name}://{self.host}:{self.port}"
+        # LoadBalancer case, CLIENT port on LB is forwarded to EXTERNAL listeners
+        lb_port = getattr(SECURITY_PROTOCOL_PORTS[self.auth_map], "client")
+        return f"{self.name}://{self.host}:{lb_port}"
 
 
 class CommonConfigManager:
@@ -420,7 +425,12 @@ class ConfigManager(CommonConfigManager):
             f'listener.name.{listener_name}.{listener_mechanism}.sasl.jaas.config=org.apache.kafka.common.security.scram.ScramLoginModule required username="{username}" password="{password}" user_{admin_usermame}="{admin_password}" user_{username}="{password}";',
             f"listener.name.{listener_name}.sasl.enabled.mechanisms={self.internal_listener.mechanism}",
         ]
-        for auth in self.client_listeners + self.external_listeners + self.extra_listeners:
+        for auth in (
+            self.client_listeners
+            + self.nodeport_listeners
+            + self.extra_listeners
+            + self.load_balancer_listeners
+        ):
             if not auth.mechanism.startswith("SCRAM"):
                 continue
 
@@ -619,9 +629,9 @@ class ConfigManager(CommonConfigManager):
         ]
 
     @property
-    def external_listeners(self) -> list[Listener]:
-        """Return a list of extra listeners."""
-        if not self.config.expose_external:
+    def nodeport_listeners(self) -> list[Listener]:
+        """Return a list of NodePort listeners."""
+        if not self.config.expose_external or self.config.expose_external == "loadbalancer":
             return []
 
         listeners = []
@@ -652,12 +662,27 @@ class ConfigManager(CommonConfigManager):
         return listeners
 
     @property
+    def load_balancer_listeners(self) -> list[Listener]:
+        """Return a list of LoadBalancer listeners."""
+        if not self.config.expose_external or self.config.expose_external == "nodeport":
+            return []
+
+        if not (ingress_ip := self.state.unit_broker.load_balancer_ip):
+            return []
+
+        return [
+            Listener(host=ingress_ip, auth_map=auth_map, scope="EXTERNAL")
+            for auth_map in self.state.enabled_auth
+        ]
+
+    @property
     def all_listeners(self) -> list[Listener]:
         """Return a list with all expected listeners."""
         return (
             [self.internal_listener]
             + self.client_listeners
-            + self.external_listeners
+            + self.nodeport_listeners
+            + self.load_balancer_listeners
             + self.extra_listeners
             + (self.controller_listeners if self.state.runs_controller else [])
         )

@@ -1,8 +1,11 @@
 # Copyright 2025 Canonical Ltd.
 # See LICENSE file for licensing details.
 
+import json
 import logging
+import os
 import socket
+import ssl
 import subprocess
 import tempfile
 from contextlib import closing
@@ -12,6 +15,7 @@ from subprocess import PIPE, CalledProcessError, check_output
 from typing import Literal
 
 import yaml
+from cryptography import x509
 from single_kernel_kafka.core.literals import (
     ARCHITECTURE,
     CONTROLLER_USER,
@@ -172,3 +176,38 @@ def sign_manual_certs(model: str, manual_app: str = "manual-tls-certificates") -
             except CalledProcessError as e:
                 logger.error(f"{e.stdout=}, {e.stderr=}, {e.output=}")
                 raise e
+
+
+def get_juju_models():
+    """Get the short name of the models in the current controller."""
+    raw = check_output(
+        "juju models --format json", universal_newlines=True, stderr=PIPE, shell=True
+    )
+    return [mdl["short-name"] for mdl in json.loads(raw).get("models", [])]
+
+
+def kubectl_json(model: str, *args: str) -> dict:
+    """Run a kubectl command and return the results as json-loaded object.
+
+    Respects KUBECTL env var.
+    """
+    kubectl = os.environ.get("KUBECTL", "kubectl").split()
+    output = check_output(
+        [*kubectl, *args, "-n", model, "-o", "json"],
+        stderr=PIPE,
+        universal_newlines=True,
+    )
+    return json.loads(output)
+
+
+def get_services(model: str) -> dict[str, dict]:
+    """Return all K8s Services in the model namespace, keyed by name."""
+    return {svc["metadata"]["name"]: svc for svc in kubectl_json(model, "get", "svc")["items"]}
+
+
+def get_cert_sans_ips(host: str, port: int) -> set[str]:
+    """Returns the IP SANs of the certificate served on `host:port`."""
+    pem = ssl.get_server_certificate((host, port), timeout=10)
+    cert = x509.load_pem_x509_certificate(pem.encode())
+    sans = cert.extensions.get_extension_for_class(x509.SubjectAlternativeName).value
+    return {str(ip) for ip in sans.get_values_for_type(x509.IPAddress)}

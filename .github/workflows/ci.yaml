@@ -232,6 +232,7 @@ jobs:
           - kraft-tls
           - ha
           - refresh
+          - expose-external
     needs: [lint, unit-test, build]
     if: |
       !cancelled() &&
@@ -270,6 +271,7 @@ jobs:
           - ha
           - ha-controller
           - refresh
+          - expose-external
     needs: [lint, unit-test, build]
     if: |
       !cancelled() &&
