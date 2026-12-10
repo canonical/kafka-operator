@@ -7,8 +7,10 @@
 import json
 import logging
 import math
+import re
 import socket
 import time
+from collections.abc import Iterable
 from functools import cache
 
 from lightkube.core.client import Client
@@ -150,14 +152,42 @@ class K8sManager:
             f"Unable to find NodePort using {auth_map.protocol} and {auth_map.mechanism} for the {service} service"
         )
 
-    def build_listener_service_name(self, auth_map: AuthMap):
+    def get_load_balancer_ip(self) -> str:
+        """Get the LoadBalancer IP for this pod."""
+        svc_name = self.build_load_balancer_service_name()
+        try:
+            lb_service = self.get_service(svc_name)
+        except ApiError:
+            lb_service = None
+
+        if not (
+            lb_service
+            and lb_service.status
+            and lb_service.status.loadBalancer
+            and lb_service.status.loadBalancer.ingress
+        ):
+            # LoadBalancer not provisioned yet
+            return ""
+
+        return lb_service.status.loadBalancer.ingress[0].ip or ""
+
+    def build_load_balancer_service_name(self, pod_name: str | None = None) -> str:
+        """Builds the LoadBalancer service name for a given unit ID.
+
+        Each auth protocol has dedicated port on this service.
+        """
+        _pod_name = pod_name if pod_name else self.pod_name
+        return f"{_pod_name}-load-balancer"
+
+    def build_listener_service_name(self, auth_map: AuthMap, pod_name: str | None = None):
         """Builds the Service name for a given auth.protocol and auth.mechanism.
 
         Returns:
             String of listener service name
                 e.g `kafka-0-sasl-plaintext-scram`, `kafka-12-sasl-ssl-oauth`
         """
-        return f"{self.pod_name}-{auth_map.protocol.lower().replace('_','-')}-{self.short_auth_mechanism_mapping[auth_map.mechanism]}"
+        _pod_name = pod_name if pod_name else self.pod_name
+        return f"{_pod_name}-{auth_map.protocol.lower().replace('_', '-')}-{self.short_auth_mechanism_mapping[auth_map.mechanism]}"
 
     def get_listener_nodeport(self, auth_map: AuthMap) -> int:
         """Gets the current NodePort for the desired auth.protocol and auth.mechanism service."""
@@ -257,6 +287,42 @@ class K8sManager:
             ),
         )
 
+    def build_load_balancer_service(self, auth_maps: Iterable[AuthMap]) -> Service:
+        """Builds a LoadBalancer service definition for this unit (pod).
+
+        Each unit gets a dedicated LoadBalancer IP, where the CLIENT ports
+        on the LoadBalancer are forwarded to the pod's EXTERNAL listeners.
+
+        e.g. LB:9092 -> kafka:29092, LB:9093 -> kafka: 29093 and so on.
+        """
+        service_name = self.build_load_balancer_service_name()
+        ports = [
+            ServicePort(
+                protocol="TCP",
+                port=SECURITY_PROTOCOL_PORTS[auth_map].client,
+                targetPort=SECURITY_PROTOCOL_PORTS[auth_map].external,
+                name=f"{service_name}-{self.short_auth_mechanism_mapping[auth_map.mechanism]}-port",
+            )
+            for auth_map in auth_maps
+        ]
+
+        return Service(
+            # NOTE: deliberately no ownerReferences. If the Pod owned this Service, every
+            # Pod deletion (refresh, reschedule, eviction) would garbage-collect it, and
+            # most cloud providers assign a new IP to the re-created LoadBalancer.
+            # The Service is instead cleaned up by the charm via `reconcile_services`.
+            metadata=ObjectMeta(
+                name=service_name,
+                namespace=self.namespace,
+            ),
+            spec=ServiceSpec(
+                externalTrafficPolicy="Local",
+                type="LoadBalancer",
+                selector={"statefulset.kubernetes.io/pod-name": self.pod_name},
+                ports=ports,
+            ),
+        )
+
     def apply_service(self, service: Service) -> None:
         """Applies a given Service."""
         try:
@@ -270,6 +336,77 @@ class K8sManager:
                 return
             else:
                 raise
+
+    def delete_service(self, service_name: str) -> None:
+        """Deletes a given service by name."""
+        logger.info(f"Removing k8s service {service_name}...")
+        try:
+            self.client.delete(Service, name=service_name, namespace=self.namespace)
+        except ApiError as e:
+            logger.error(f"Could not delete k8s service {service_name}: {e.status.message}")
+
+    def reconcile_services(
+        self, mode: str | None, pod_names: list[str], auth_maps: Iterable[AuthMap]
+    ) -> None:
+        """Deletes any previously created external services which don't match the current state.
+
+        This method does not create any services, and only performs cleanup if required.
+        Each unit should create its own services when needed.
+
+        Args:
+            mode: the current `expose-external` mode.
+            pod_names: list of pod names in the app, as known from the peer relation.
+            auth_maps: list of currently enabled AuthMaps, used to determine which
+                NodePort listener services should exist.
+        """
+        try:
+            services = [
+                svc.metadata.name
+                for svc in self.client.list(Service, namespace=self.namespace)
+                if svc.metadata and svc.metadata.name
+            ]
+        except ApiError:
+            return
+
+        # Create a list of all service suffixes which the charm manages.
+        suffixes = [
+            name.removeprefix(self.pod_name)
+            for name in [self.build_load_balancer_service_name()]
+            + [
+                self.build_listener_service_name(auth_map=auth_map)
+                for auth_map in SECURITY_PROTOCOL_PORTS
+            ]
+        ]
+        unit_service_pattern = re.compile(
+            rf"{re.escape(self.app_name)}-[0-9]+"
+            rf"({'|'.join(re.escape(suffix) for suffix in suffixes)})"
+        )
+
+        # Find services created by the charm
+        current = {
+            svc
+            for svc in services
+            if unit_service_pattern.fullmatch(svc) or svc == self.bootstrap_service_name
+        }
+
+        # Extract desired list of services, based on expose mode. Could be [] if mode is None.
+        desired: set[str] = set()
+        if mode == "loadbalancer":
+            desired |= {self.build_load_balancer_service_name(pod_name=pod) for pod in pod_names}
+        elif mode == "nodeport":
+            desired |= {
+                self.build_listener_service_name(auth_map=auth_map, pod_name=pod)
+                for auth_map in auth_maps
+                for pod in pod_names
+            }
+            desired.add(self.bootstrap_service_name)
+
+        if not (to_remove := current - desired):
+            return
+
+        logger.info(f"Reconciling k8s services, removing: {sorted(to_remove)}")
+        for service in to_remove:
+            self.delete_service(service)
 
     # PRIVATE METHODS
 

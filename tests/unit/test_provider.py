@@ -2,6 +2,7 @@
 # Copyright 2023 Canonical Ltd.
 # See LICENSE file for licensing details.
 
+import copy
 import dataclasses
 import logging
 from typing import cast
@@ -19,6 +20,7 @@ from common.single_kernel_kafka.managers.auth import AuthManager
 from ops.testing import Container, Context, PeerRelation, Relation, Secret, State
 from tests.unit.helpers import (
     ACTIONS,
+    CLUSTER_DOMAIN,
     CONFIG,
     METADATA,
     SUBSTRATE,
@@ -321,3 +323,93 @@ def test_mtls_setup(
     mock_auth_manager.remove_all_user_acls.assert_called()
     assert f"relation-{client_rel_id}" in mock_auth_manager.remove_all_user_acls.call_args[0]
     assert state_out.app_status == Status.ACTIVE.value.status
+
+
+def _lb_ips_by_pod(ips: dict[str, str]):
+    """Patch K8sManager's `get_load_balancer_ip` using an input dict of pod -> IP mapping."""
+
+    def _get_load_balancer_ip(self) -> str:
+        return ips.get(self.pod_name, "")
+
+    return patch(
+        "single_kernel_kafka.managers.k8s.K8sManager.get_load_balancer_ip",
+        autospec=True,
+        side_effect=_get_load_balancer_ip,
+    )
+
+
+@pytest.mark.skipif(SUBSTRATE == "vm", reason="expose-external is K8s-only")
+@pytest.mark.parametrize(
+    "ips,expected",
+    [
+        pytest.param(
+            {"kafka-k8s-0": "10.40.40.10", "kafka-k8s-1": "10.40.40.11"},
+            {"10.40.40.10:9092", "10.40.40.11:9092"},
+            id="all-provisioned",
+        ),
+        pytest.param(
+            {"kafka-k8s-0": "10.40.40.10"},
+            {"10.40.40.10:9092"},
+            id="skips-pending",
+        ),
+        pytest.param({}, {""}, id="all-pending"),
+    ],
+)
+def test_bootstrap_server_external_client(
+    ctx: Context,
+    base_state: State,
+    ips: dict[str, str],
+    expected: set[str],
+) -> None:
+    config = copy.deepcopy(CONFIG)
+    config["options"]["expose-external"]["default"] = "loadbalancer"
+    ctx = Context(KafkaCharm, meta=METADATA, config=config, actions=ACTIONS, unit_id=0)
+
+    cluster_peer = PeerRelation(
+        PEER,
+        PEER,
+        local_unit_data={"private-address": "treebeard", "cluster-domain": CLUSTER_DOMAIN},
+        peers_data={1: {"private-address": "shelob", "cluster-domain": CLUSTER_DOMAIN}},
+    )
+    other_model_uuid = "00000000-0000-4000-8000-000000000000"
+    client_rel = Relation(REL_NAME, "app", remote_model_uuid=other_model_uuid)
+    state_in = dataclasses.replace(base_state, relations=[cluster_peer, client_rel])
+
+    with _lb_ips_by_pod(ips), ctx(ctx.on.config_changed(), state_in) as manager:
+        charm = cast(KafkaCharm, manager.charm)
+        relation = charm.model.get_relation(REL_NAME, client_rel.id)
+        assert relation
+        bootstrap = charm.state.bootstrap_server_client(relation)
+
+    assert set(bootstrap.split(",")) == expected
+
+
+@pytest.mark.skipif(SUBSTRATE == "vm", reason="expose-external is K8s-only")
+def test_bootstrap_server_same_model_client_is_internal(ctx: Context, base_state: State) -> None:
+    client_rel = Relation(REL_NAME, "app")
+    cluster_peer = PeerRelation(
+        PEER,
+        PEER,
+        local_unit_data={
+            "private-address": "treebeard",
+            f"ip-{client_rel.id}": "draebeert",
+            "cluster-domain": CLUSTER_DOMAIN,
+        },
+    )
+    state_in = dataclasses.replace(base_state, relations=[cluster_peer, client_rel])
+
+    current_lb_ip = "10.40.40.10"
+    with (
+        _lb_ips_by_pod({"kafka-k8s-0": current_lb_ip}),
+        ctx(ctx.on.config_changed(), state_in) as manager,
+    ):
+        charm = cast(KafkaCharm, manager.charm)
+        relation = charm.model.get_relation(REL_NAME, client_rel.id)
+        assert relation
+        bootstrap = charm.state.bootstrap_server_client(relation)
+
+    assert current_lb_ip not in bootstrap
+    assert (
+        bootstrap
+        == f"kafka-k8s-0.kafka-k8s-endpoints.{base_state.model.name}.svc.{CLUSTER_DOMAIN}:9092"
+    )

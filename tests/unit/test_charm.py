@@ -2,10 +2,11 @@
 # Copyright 2023 Canonical Ltd.
 # See LICENSE file for licensing details.
 
+import copy
 import dataclasses
 import logging
 from typing import cast
-from unittest.mock import PropertyMock, patch
+from unittest.mock import MagicMock, PropertyMock, patch
 
 import pytest
 from common.single_kernel_kafka.core.literals import (
@@ -821,3 +822,98 @@ def test_on_remove_sysctl_is_deleted(ctx: Context, base_state: State):
 
     # Then
     patched_sysctl_remove.assert_called_once()
+
+
+# K8s update external services
+
+
+@pytest.mark.skipif(SUBSTRATE == "vm", reason="LoadBalancer is K8s-only")
+def test_update_external_services_no_auth_skips_apply(
+    ctx: Context, base_state: State, patched_reconcile_services: MagicMock
+) -> None:
+    """Without client relations there are no ports, and K8s rejects port-less Services."""
+    config = copy.deepcopy(CONFIG)
+    config["options"]["expose-external"]["default"] = "loadbalancer"
+    ctx = Context(KafkaCharm, meta=METADATA, config=config, actions=ACTIONS, unit_id=0)
+    with (
+        patch("single_kernel_kafka.managers.k8s.K8sManager.get_load_balancer_ip", return_value=""),
+        patch("single_kernel_kafka.managers.k8s.K8sManager.apply_service") as patched_apply,
+        ctx(ctx.on.config_changed(), base_state) as manager,
+    ):
+        charm = cast(KafkaCharm, manager.charm)
+        charm.broker.update_external_services()
+
+    patched_apply.assert_not_called()
+    # cleanup still happens
+    patched_reconcile_services.assert_called_with(
+        mode="loadbalancer", pod_names=["kafka-k8s-0"], auth_maps=[]
+    )
+
+
+@pytest.mark.skipif(SUBSTRATE == "vm", reason="LoadBalancer is K8s-only")
+def test_update_external_services_applies_load_balancer(
+    ctx: Context,
+    base_state: State,
+    patched_reconcile_services: MagicMock,
+) -> None:
+    config = copy.deepcopy(CONFIG)
+    config["options"]["expose-external"]["default"] = "loadbalancer"
+    ctx = Context(KafkaCharm, meta=METADATA, config=config, actions=ACTIONS, unit_id=0)
+
+    cluster_peer = PeerRelation(
+        PEER,
+        PEER,
+        local_unit_data={"private-address": "treebeard", "cluster-domain": CLUSTER_DOMAIN},
+        peers_data={1: {"private-address": "shelob", "cluster-domain": CLUSTER_DOMAIN}},
+    )
+    state_in = dataclasses.replace(base_state, relations=[cluster_peer, Relation(REL_NAME, "app")])
+
+    with (
+        patch("single_kernel_kafka.managers.k8s.K8sManager.get_load_balancer_ip", return_value=""),
+        patch("single_kernel_kafka.managers.k8s.K8sManager.apply_service") as patched_apply,
+        ctx(ctx.on.config_changed(), state_in) as manager,
+    ):
+        charm = cast(KafkaCharm, manager.charm)
+        charm.broker.update_external_services()
+
+    reconcile_kwargs = patched_reconcile_services.call_args.kwargs
+    assert reconcile_kwargs["mode"] == "loadbalancer"
+    assert sorted(reconcile_kwargs["pod_names"]) == ["kafka-k8s-0", "kafka-k8s-1"]
+    patched_apply.assert_called()
+    service = patched_apply.call_args.kwargs["service"]
+    assert service.spec.type == "LoadBalancer"
+    assert service.metadata.name == "kafka-k8s-0-load-balancer"
+
+
+@pytest.mark.skipif(SUBSTRATE == "vm", reason="LoadBalancer is K8s-only")
+def test_update_external_services_non_leader_skips_reconcile(
+    ctx: Context,
+    base_state: State,
+    patched_reconcile_services: MagicMock,
+) -> None:
+    config = copy.deepcopy(CONFIG)
+    config["options"]["expose-external"]["default"] = "loadbalancer"
+    ctx = Context(KafkaCharm, meta=METADATA, config=config, actions=ACTIONS, unit_id=0)
+
+    cluster_peer = PeerRelation(
+        PEER,
+        PEER,
+        local_unit_data={"private-address": "treebeard", "cluster-domain": CLUSTER_DOMAIN},
+        peers_data={1: {"private-address": "shelob", "cluster-domain": CLUSTER_DOMAIN}},
+    )
+    state_in = dataclasses.replace(
+        base_state, leader=False, relations=[cluster_peer, Relation(REL_NAME, "app")]
+    )
+
+    with (
+        patch("single_kernel_kafka.managers.k8s.K8sManager.get_load_balancer_ip", return_value=""),
+        patch("single_kernel_kafka.managers.k8s.K8sManager.apply_service") as patched_apply,
+        ctx(ctx.on.config_changed(), state_in) as manager,
+    ):
+        charm = cast(KafkaCharm, manager.charm)
+        patched_reconcile_services.reset_mock()
+        charm.broker.update_external_services()
+
+    patched_reconcile_services.assert_not_called()
+    # non-leaders still create their own LB
+    patched_apply.assert_called_once()

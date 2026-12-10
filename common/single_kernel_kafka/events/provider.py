@@ -210,6 +210,9 @@ class KafkaProvider(Object):
             event.defer()
             return
 
+        if not event.relation.app:
+            return
+
         # All units will need to remove the MTLS cert (if any) from their truststores, if the client relation is ACTUALLY broken.
         alias = KafkaClient.generate_alias(
             app_name=event.relation.app.name,

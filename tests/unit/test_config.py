@@ -554,7 +554,9 @@ def test_bootstrap_server(ctx: Context, base_state: State) -> None:
 
         # Then
         bootstrap_servers_internal = charm.state.bootstrap_server_internal
-        bootstrap_servers_client = charm.state.bootstrap_server_client(client_rel)
+        relation = charm.model.get_relation(REL_NAME, client_rel.id)
+        assert relation
+        bootstrap_servers_client = charm.state.bootstrap_server_client(relation)
         assert bootstrap_servers_client != bootstrap_servers_internal
         if SUBSTRATE == "vm":
             assert set(bootstrap_servers_client.split(",")) == {"draebeert:9092", "bolehs:9092"}
@@ -585,9 +587,12 @@ def test_client_addresses_are_fully_qualified(ctx: Context, base_state: State) -
     with ctx(ctx.on.config_changed(), state_in) as manager:
         charm = cast(KafkaCharm, manager.charm)
 
+        relation = charm.model.get_relation(REL_NAME, client_rel.id)
+        assert relation
+
         # Then
         assert (
-            charm.state.bootstrap_server_client(client_rel)
+            charm.state.bootstrap_server_client(relation)
             == f"kafka-k8s-0.kafka-k8s-endpoints.{MODEL_NAME}.svc.{CLUSTER_DOMAIN}:9092"
         ), "the cached cluster domain is used, rather than being resolved on every hook"
         assert (
@@ -830,3 +835,53 @@ def test_cruise_control_reporter_only_with_balancer(ctx: Context, base_state: St
 
         # Then
         assert reporters_config_value in charm.broker.config_manager.server_properties
+
+
+@pytest.mark.skipif(SUBSTRATE == "vm", reason="LoadBalancer is K8s-only")
+@pytest.mark.parametrize(
+    "lb_ip,expect_external", [("10.40.40.10", True), ("", False)], ids=["provisioned", "pending"]
+)
+def test_load_balancer_listeners_in_server_properties(
+    ctx: Context, base_state: State, charm_configuration: dict, lb_ip: str, expect_external: bool
+) -> None:
+    charm_configuration["options"]["expose-external"]["default"] = "loadbalancer"
+    ctx = Context(
+        KafkaCharm, meta=METADATA, config=charm_configuration, actions=ACTIONS, unit_id=0
+    )
+    cluster_peer = PeerRelation(
+        PEER,
+        PEER,
+        local_unit_data={"private-address": "treebeard", "cluster-domain": CLUSTER_DOMAIN},
+        peers_data={1: {"private-address": "shelob", "cluster-domain": CLUSTER_DOMAIN}},
+    )
+    state_in = dataclasses.replace(base_state, relations=[cluster_peer, Relation(REL_NAME, "app")])
+
+    with (
+        patch(
+            "single_kernel_kafka.core.models.KafkaBroker.load_balancer_ip",
+            new_callable=PropertyMock,
+            return_value=lb_ip,
+        ),
+        ctx(ctx.on.config_changed(), state_in) as manager,
+    ):
+        charm = cast(KafkaCharm, manager.charm)
+        config_manager = charm.broker.config_manager
+        props = config_manager.server_properties
+        nodeport_listeners = config_manager.nodeport_listeners
+
+    listeners = next(p for p in props if p.startswith("listeners="))
+    advertised = next(p for p in props if p.startswith("advertised.listeners="))
+    sasl = "SASL_PLAINTEXT_SCRAM_SHA_512"
+
+    # NodePort listeners must never be built in LB mode
+    assert not nodeport_listeners
+    assert "10.30.30.10" not in advertised  # node_ip from conftest
+
+    if expect_external:
+        assert f"EXTERNAL_{sasl}://0.0.0.0:29092" in listeners
+        assert f"EXTERNAL_{sasl}://{lb_ip}:9092" in advertised
+        # SCRAM listener must get its JAAS config
+        assert any(p.startswith(f"listener.name.external_{sasl.lower()}") for p in props)
+    else:
+        assert "EXTERNAL_" not in listeners
+        assert "EXTERNAL_" not in advertised

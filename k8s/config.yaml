@@ -127,7 +127,7 @@ options:
     type: float
     default: 0.8
   expose-external:
-    description: "String to determine how to expose the Apache Kafka cluster externally from the Kubernetes cluster. Possible values: 'nodeport', 'false'"
+    description: "String to determine how to expose the Apache Kafka cluster externally from the Kubernetes cluster. Possible values: 'nodeport', 'loadbalancer', 'false'"
     type: string
     default: "false"
   pause-after-unit-refresh:
