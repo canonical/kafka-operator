@@ -9,7 +9,7 @@ from typing import Set
 
 import jubilant
 import pytest
-from single_kernel_kafka.core.literals import TLS_RELATION
+from single_kernel_kafka.core.literals import SECURITY_PROTOCOL_PORTS, TLS_RELATION
 
 from integration.k8s.helpers import DEFAULT_CONSTRAINTS, TLS_CHANNEL, TLS_NAME
 from integration.k8s.helpers.jubilant import all_active_idle, deploy_cluster, fast_forward
@@ -18,8 +18,9 @@ from integration.k8s.helpers.legacy import (
     REL_NAME_ADMIN,
     check_user,
     get_client_usernames,
-    get_node_port,
+    get_k8s_host_from_unit,
     get_provider_data,
+    get_unit_address_map,
     load_acls,
     load_super_users,
     netcat,
@@ -288,14 +289,19 @@ def test_connection_updated_on_tls_enabled(juju: jubilant.Juju, app_charm: Posix
         owner=APP_NAME,
     )
 
-    tls_bootstrap_port = str(get_node_port(juju, APP_NAME, "sasl-ssl-scram-bootstrap-port"))
+    # same-model clients get CLIENT bootstrap ports no matter how expose-external is configured.
+    tls_bootstrap_port = SECURITY_PROTOCOL_PORTS["SASL_SSL", "SCRAM-SHA-512"].client
 
     assert provider_data["tls"] == "enabled"
-    assert tls_bootstrap_port in provider_data["endpoints"]
+    assert str(tls_bootstrap_port) in provider_data["endpoints"]
     assert "test-prefix" in provider_data["consumer-group-prefix"]
     assert "test-topic" in provider_data["topic"]
-    assert len(provider_data["endpoints"].split(",")) == 1  # aka single bootstrap service returned
 
-    provided_host, provided_port = provider_data["endpoints"].split(":")
+    endpoints = provider_data["endpoints"]
+    address_map = get_unit_address_map(juju=juju)
+    for unit_name, pod_ip in address_map.items():
+        endpoints = endpoints.replace(get_k8s_host_from_unit(juju.model, unit_name), pod_ip)
+
+    provided_host, provided_port = endpoints.split(":")
 
     assert netcat(provided_host, int(provided_port))
