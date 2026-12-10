@@ -245,10 +245,7 @@ def test_connection_updated_on_tls_enabled(juju: JujuFixture, app_charm):
 
     # deploying tls
     tls_config = {"ca-common-name": "kafka"}
-    # FIXME (certs): Unpin the revision once the charm is fixed
-    juju.ext.model.deploy(
-        TLS_NAME, channel="edge", config=tls_config, series="jammy", revision=163
-    )
+    juju.ext.model.deploy(TLS_NAME, channel="1/stable", config=tls_config)
     juju.ext.model.wait_for_idle(apps=[TLS_NAME], idle_period=30, timeout=1800, status="active")
 
     # relating tls with zookeeper

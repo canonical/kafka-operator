@@ -304,10 +304,7 @@ class TestBalancer:
         # deploy and integrate tls
         tls_config = {"ca-common-name": "kafka"}
 
-        # FIXME (certs): Unpin the revision once the charm is fixed
-        juju.ext.model.deploy(
-            TLS_NAME, channel="edge", config=tls_config, series="jammy", revision=163
-        )
+        juju.ext.model.deploy(TLS_NAME, channel="1/stable", config=tls_config)
         juju.ext.model.wait_for_idle(apps=[TLS_NAME], idle_period=15)
         assert juju.ext.model.applications[TLS_NAME].status == "active"
 
