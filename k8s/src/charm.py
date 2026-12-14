@@ -28,11 +28,8 @@ from single_kernel_kafka.core.cluster import KafkaContext
 from single_kernel_kafka.core.literals import (
     CHARM_KEY,
     CONTAINER,
-    JMX_CC_PORT,
-    JMX_EXPORTER_PORT,
     LOGS_RULES_DIR,
     METRICS_RULES_DIR,
-    PYTHON_EXPORTER_PORT,
     SUBSTRATE,
     DebugLevel,
     Status,
@@ -111,19 +108,7 @@ class KafkaCharm(KafkaCharmBase):
 
         self.metrics_endpoint = MetricsEndpointProvider(
             self,
-            jobs=[
-                {
-                    "static_configs": [
-                        {
-                            "targets": [
-                                f"*:{JMX_EXPORTER_PORT}",
-                                f"*:{JMX_CC_PORT}",
-                                f"*:{PYTHON_EXPORTER_PORT}",
-                            ]
-                        }
-                    ]
-                }
-            ],
+            jobs=[{"static_configs": [{"targets": [f"*:{port}" for port in self.metrics_ports]}]}],
             alert_rules_path=METRICS_RULES_DIR,
         )
         self.grafana_dashboards = GrafanaDashboardProvider(self)

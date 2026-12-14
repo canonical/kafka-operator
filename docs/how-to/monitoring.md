@@ -9,8 +9,10 @@ myst:
 # How to set up monitoring
 
 Charmed Apache Kafka comes with the [JMX exporter](https://github.com/prometheus/jmx_exporter/).
-Broker metrics can be queried at `http://<kafka-unit-ip>:9101/metrics`. On K8s, Cruise Control
-balancer metrics are also available at `http://<kafka-unit-ip>:9102/metrics`.
+Broker metrics can be queried at `http://<kafka-unit-ip>:9101/metrics`. When the `balancer` role is
+enabled, Cruise Control metrics are also available at `http://<kafka-unit-ip>:9102/metrics`. The
+`metrics-endpoint` relation only exposes the Cruise Control endpoint when that role is enabled, so
+that Prometheus does not scrape a port with no listener.
 
 Additionally, the charm provides integration with the
 [Canonical Observability Stack](https://charmhub.io/topics/canonical-observability-stack).

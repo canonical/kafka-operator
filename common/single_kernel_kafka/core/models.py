@@ -57,7 +57,10 @@ from .literals import (
     BROKER,
     CONTROLLER,
     INTERNAL_USERS,
+    JMX_CC_PORT,
+    JMX_EXPORTER_PORT,
     KRAFT_NODE_ID_OFFSET,
+    PYTHON_EXPORTER_PORT,
     SECRETS_APP,
     SECURITY_PROTOCOL_PORTS,
     TLS_RELATION,
@@ -127,6 +130,19 @@ class KafkaCharmBase(TypedCharmBase[CharmConfig], abc.ABC):
     tls: "TLSHandler"
     workload: "KafkaWorkloadMachine | KafkaWorkloadK8s"
     loki_endpoints: list[dict[str, str]] = []  # [{'url': '...'}]
+
+    @property
+    def metrics_ports(self) -> list[int]:
+        """The metrics exporter ports that run on a unit of this application.
+
+        The Cruise Control JMX exporter only listens when the balancer role is
+        enabled, so its port must not be scraped otherwise.
+        """
+        ports = [JMX_EXPORTER_PORT]
+        if self.state.runs_balancer:
+            ports.append(JMX_CC_PORT)
+        ports.append(PYTHON_EXPORTER_PORT)
+        return ports
 
     @abc.abstractmethod
     def _set_status(self, key: Status) -> None: ...
