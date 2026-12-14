@@ -47,6 +47,25 @@ jobs:
       - name: Run tutorial tests
         run: tox -e tutorial
 
+      # Spread names result folders like `multipass:ubuntu-24.04-64:tests/tutorial/<stage>`,
+      # and upload-artifact rejects `:` in paths, so pack them into a tarball.
+      # Spread creates an empty folder for every stage, so pack only if a
+      # failed stage left files.
+      - name: Pack failure logs
+        if: always()
+        run: |
+          if [[ -d .spread-artifacts ]] && find .spread-artifacts -type f | grep -q .; then
+            tar -czf tutorial-logs.tar.gz -C .spread-artifacts .
+          fi
+
+      - name: Upload failure logs
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: tutorial-logs
+          path: tutorial-logs.tar.gz
+          if-no-files-found: ignore
+
       - name: Cleanup Multipass VM
         if: always()
         run: |

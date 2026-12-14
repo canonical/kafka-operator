@@ -134,24 +134,30 @@ help:
 # ---------------------------------------------------------------------------
 SPREAD     ?= spread
 SPREAD_JOB ?= multipass:ubuntu-24.04-64:tests/tutorial/
+# Failure logs of every stage are fetched here (see collect-logs.sh).
+SPREAD_ARTIFACTS ?= $(ROOT)/.spread-artifacts
+SPREAD_FLAGS = -artifacts=$(SPREAD_ARTIFACTS)
 
 # ---------------------------------------------------------------------------
 # Target: test  (default run — abort on first failure)
 # ---------------------------------------------------------------------------
 .PHONY: test
 test: extract
-	$(SPREAD) -abend -vv $(SPREAD_JOB)
+	rm -rf $(SPREAD_ARTIFACTS)
+	$(SPREAD) -abend -vv $(SPREAD_FLAGS) $(SPREAD_JOB)
 
 # ---------------------------------------------------------------------------
 # Target: test-continue  (run all stages even if some fail)
 # ---------------------------------------------------------------------------
 .PHONY: test-continue
 test-continue: extract
-	$(SPREAD) -vv $(SPREAD_JOB)
+	rm -rf $(SPREAD_ARTIFACTS)
+	$(SPREAD) -vv $(SPREAD_FLAGS) $(SPREAD_JOB)
 
 # ---------------------------------------------------------------------------
-# Target: test-debug  (abort on first failure, drop into VM shell)
+# Target: test-debug  (drop into VM shell on failure)
 # ---------------------------------------------------------------------------
 .PHONY: test-debug
 test-debug: extract
-	$(SPREAD) -abend -vv -debug $(SPREAD_JOB)
+	rm -rf $(SPREAD_ARTIFACTS)
+	$(SPREAD) -vv -debug $(SPREAD_FLAGS) $(SPREAD_JOB)
