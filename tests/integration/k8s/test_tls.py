@@ -110,7 +110,7 @@ def test_kafka_tls(juju: jubilant.Juju, app_charm, kafka_apps):
         app_charm,
         app=DUMMY_NAME,
         num_units=1,
-        base="ubuntu@22.04",
+        base="ubuntu@24.04",
         trust=True,
         constraints=DEFAULT_CONSTRAINTS,
     )

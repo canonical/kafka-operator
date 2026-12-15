@@ -117,7 +117,7 @@ class TestKRaft:
             app=PRODUCER_APP,
             channel="edge",
             num_units=1,
-            base="ubuntu@22.04",
+            base="ubuntu@24.04",
             config={
                 "topic_name": "HOT-TOPIC",
                 "num_messages": 100000,
