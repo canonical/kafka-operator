@@ -10,6 +10,13 @@ myst:
 
 Release notes for Charmed Apache Kafka deployed on Kubernetes.
 
+```{toctree}
+---
+titlesonly:
+---
+Revision 111<revision-111.md>
+```
+
 ```{attention}
 The revisions listed below are **historical releases** from the 3.x
 (ZooKeeper-based) era of the K8s charm, kept for reference. For the currently
