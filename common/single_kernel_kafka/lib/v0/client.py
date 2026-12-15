@@ -133,10 +133,10 @@ class KafkaClient:
     def _admin_client(self) -> KafkaAdminClient:
         """Initialises and caches a `KafkaAdminClient`."""
         return KafkaAdminClient(
-            client_id=self.username,
+            client_id=self.username,  # pyright: ignore[reportArgumentType]
             bootstrap_servers=self.servers,
             ssl_check_hostname=False,
-            security_protocol=self.security_protocol,
+            security_protocol=self.security_protocol,  # pyright: ignore[reportArgumentType]
             sasl_plain_username=self.username if self.sasl else None,
             sasl_plain_password=self.password if self.sasl else None,
             sasl_mechanism="SCRAM-SHA-512" if self.sasl else None,
@@ -152,7 +152,7 @@ class KafkaClient:
         return KafkaProducer(
             bootstrap_servers=self.servers,
             ssl_check_hostname=False,
-            security_protocol=self.security_protocol,
+            security_protocol=self.security_protocol,  # pyright: ignore[reportArgumentType]
             sasl_plain_username=self.username if self.sasl else None,
             sasl_plain_password=self.password if self.sasl else None,
             sasl_mechanism="SCRAM-SHA-512" if self.sasl else None,
@@ -171,7 +171,7 @@ class KafkaClient:
         return KafkaConsumer(
             bootstrap_servers=self.servers,
             ssl_check_hostname=False,
-            security_protocol=self.security_protocol,
+            security_protocol=self.security_protocol,  # pyright: ignore[reportArgumentType]
             sasl_plain_username=self.username if self.sasl else None,
             sasl_plain_password=self.password if self.sasl else None,
             sasl_mechanism="SCRAM-SHA-512" if self.sasl else None,
