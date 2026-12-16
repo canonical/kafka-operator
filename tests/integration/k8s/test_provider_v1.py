@@ -27,7 +27,7 @@ pytestmark = pytest.mark.broker
 APP_NAME = "kafka-k8s"
 DUMMY_NAME_1 = "app"
 REL_NAME_V1 = "kafka-client-v1"
-BASE = "ubuntu@22.04"
+BASE = "ubuntu@24.04"
 
 
 USERNAMES = []

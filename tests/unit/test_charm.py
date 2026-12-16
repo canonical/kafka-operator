@@ -31,8 +31,8 @@ from tests.unit.helpers import (
 )
 
 if SUBSTRATE == "vm":
+    from charmlibs.snap import SnapError
     from charms.operator_libs_linux.v0.sysctl import ApplyError
-    from charms.operator_libs_linux.v2.snap import SnapError
     from common.single_kernel_kafka.core.literals import OS_REQUIREMENTS
 
 pytestmark = pytest.mark.broker

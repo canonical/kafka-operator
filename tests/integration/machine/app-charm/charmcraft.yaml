@@ -7,4 +7,12 @@ platforms:
   ubuntu@24.04:arm64:
 parts:
   charm:
+    build-packages:
+      - pkg-config
+      - libffi-dev
+      - libssl-dev
+      - rustup
     plugin: charm
+    override-build: |
+      rustup default 1.100.1
+      craftctl default

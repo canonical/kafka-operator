@@ -63,7 +63,9 @@ cosl = ">=1.9.1"
 optional = true
 
 [tool.poetry.group.integration.dependencies]
-pytest = ">=7.2"
+# FIXME: pytest-operator is not compatible with pytest >= 9.2
+# the <9.2 pin should be removed once we get rid of pytest-operator dep.
+pytest = ">=7.2,<9.2"
 juju = "^3.6.0.0"
 coverage = { extras = ["toml"], version = ">7.0" }
 pytest-operator = ">0.20"
