@@ -141,9 +141,9 @@ class KafkaClient:
             sasl_plain_password=self.password if self.sasl else None,
             sasl_mechanism="SCRAM-SHA-512" if self.sasl else None,
             ssl_cafile=self.cafile_path if self.ssl else None,
-            ssl_certfile=self.certfile_path if self.ssl else None,
+            ssl_certfile=self.certfile_path if self.mtls else None,
             ssl_keyfile=self.keyfile_path if self.mtls else None,
-            api_version=KafkaClient.API_VERSION if self.mtls else None,
+            api_version=KafkaClient.API_VERSION
         )
 
     @cached_property
@@ -157,9 +157,9 @@ class KafkaClient:
             sasl_plain_password=self.password if self.sasl else None,
             sasl_mechanism="SCRAM-SHA-512" if self.sasl else None,
             ssl_cafile=self.cafile_path if self.ssl else None,
-            ssl_certfile=self.certfile_path if self.ssl else None,
+            ssl_certfile=self.certfile_path if self.mtls else None,
             ssl_keyfile=self.keyfile_path if self.mtls else None,
-            api_version=KafkaClient.API_VERSION if self.mtls else None,
+            api_version=KafkaClient.API_VERSION,
             acks="all",
             retries=10,
             retry_backoff_ms=1000,
@@ -176,7 +176,7 @@ class KafkaClient:
             sasl_plain_password=self.password if self.sasl else None,
             sasl_mechanism="SCRAM-SHA-512" if self.sasl else None,
             ssl_cafile=self.cafile_path if self.ssl else None,
-            ssl_certfile=self.certfile_path if self.ssl else None,
+            ssl_certfile=self.certfile_path if self.mtls else None,
             ssl_keyfile=self.keyfile_path if self.mtls else None,
             api_version=KafkaClient.API_VERSION if self.mtls else None,
             group_id=self._consumer_group_prefix,
