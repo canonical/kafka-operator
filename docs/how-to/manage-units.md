@@ -14,7 +14,7 @@ For general Juju unit management process, see the
 ## Scaling
 
 ```{note}
-Scaling a Charmed Apache Kafka cluster does not automatically rebalance existing topics and partitions. Rebalancing must be performed manually—before scaling in or after scaling out.
+When an application has the `balancer` role, Charmed Apache Kafka moves partitions automatically after you add or remove broker units. Without this role, existing topics and partitions stay where they are, and you must reassign them manually.
 ```
 
 ### Add units
@@ -49,12 +49,17 @@ See the `juju scale-application` [command reference](https://documentation.ubunt
 
 `````
 
-Make sure to reassign partitions and topics to use newly added units. See below for guidance.
+With the `balancer` role, the charm moves some of the existing partitions to the new units once
+Cruise Control has collected enough metrics from them. Without it,
+[reassign partitions](how-to-manage-units-partition-reassignment) to use the new units.
 
 ### Remove units
 
+With the `balancer` role, a departing unit delays its removal until the charm has moved its
+partitions to the remaining brokers. Remove one unit at a time, and do not use the `--force` option.
+
 ```{caution}
-Reassign partitions **before** scaling in to ensure that decommissioned units do not hold any data. Failing to do so may lead to data loss.
+Without the `balancer` role, reassign partitions **before** scaling in to ensure that decommissioned units do not hold any data. Failing to do so may lead to data loss.
 ```
 
 To decrease the number of Apache Kafka brokers, remove some existing units from the Charmed Apache
@@ -68,7 +73,7 @@ sync-group: substrate
 :sync: vm
 
 ```shell
-juju remove-unit kafka/1 kafka/2
+juju remove-unit kafka/3
 ```
 
 See the `juju remove-unit` [command reference](https://canonical.com/juju/docs/juju-cli/latest/reference/juju-cli/list-of-juju-cli-commands/remove-unit/).
@@ -86,10 +91,13 @@ juju scale-application kafka <desired-units>
 
 `````
 
+(how-to-manage-units-partition-reassignment)=
+
 ### Partition reassignment
 
-When brokers are added or removed, Apache Kafka does not automatically rebalance existing topics and
-partitions across the new set of brokers.
+When brokers are added or removed, Apache Kafka by itself does not rebalance existing topics and
+partitions across the new set of brokers. Charmed Apache Kafka does it for you only with the
+`balancer` role.
 
 Without reassignment or rebalancing:
 
@@ -124,10 +132,9 @@ container.
 For more information on the script usage, refer to
 [Apache Kafka documentation](https://kafka.apache.org/41/operations/basic-kafka-operations/).
 
-[LinkedIn’s Cruise Control](https://github.com/linkedin/cruise-control) can be used for
-semi-automatic rebalancing. The [partition rebalancing tutorial](tutorial-rebalance-partitions)
-demonstrates the workflow for VM deployments; use the same charm actions with the `kafka`
-application on Kubernetes.
+[LinkedIn’s Cruise Control](https://github.com/linkedin/cruise-control) provides the automatic
+rebalancing of the `balancer` role, and a full rebalance on demand with the `rebalance` action. The
+[partition rebalancing tutorial](tutorial-rebalance-partitions) demonstrates both.
 
 ## Admin utility scripts
 

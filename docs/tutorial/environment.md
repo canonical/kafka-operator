@@ -40,9 +40,6 @@ Apache Kafka will be run in one of these containers and managed by Juju.
 While this tutorial covers the basics of LXD, you can
 [learn more about LXD here](https://canonical.com/lxd/docs/stable-5.21/).
 
-LXD comes pre-installed on Ubuntu 24.04 LTS. Verify that LXD is installed by entering the command
-`which lxd`. This will output `/snap/bin/lxd` or, for some systems, `/usr/sbin/lxd`.
-
 Although LXD is already installed, we need to run `lxd init` to perform post-installation tasks.
 For this tutorial, the default parameters are preferred and the network bridge should be set
 to have no IPv6 addresses since Juju does not support IPv6 addresses with LXD:

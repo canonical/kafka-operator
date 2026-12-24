@@ -159,13 +159,18 @@ juju remove-relation kafka data-integrator
 
 <!-- test:await-idle --timeout 600 --allow-blocked data-integrator -->
 
-Wait for the relation to be torn down and add integration again:
+Removing the relation takes about a minute, so a few seconds of waiting is not enough. Wait until
+`juju status` shows `data-integrator` as `blocked` and all `kafka` units as `idle`, then add the
+integration again:
 
 ```shell
 juju integrate kafka data-integrator
 ```
 
 <!-- test:await-idle --timeout 600 -->
+
+Setting up the new relation can take two to three minutes. Wait until `data-integrator` is `active`
+and all `kafka` units are `idle`.
 
 The successful credential rotation can be confirmed by retrieving the new password with the action
 `get-credentials`:
