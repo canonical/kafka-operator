@@ -63,7 +63,7 @@ PEER_CLUSTER_ORCHESTRATOR_RELATION = "peer-cluster-orchestrator"
 BALANCER_TOPICS = [
     "__CruiseControlMetrics",
     "__KafkaCruiseControlPartitionMetricSamples",
-    "__KafkaCruiseControlBrokerMetricSamples",
+    "__KafkaCruiseControlModelTrainingSamples",
 ]
 MIN_REPLICAS = 3
 KRAFT_VERSION = 1
