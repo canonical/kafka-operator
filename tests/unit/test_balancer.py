@@ -18,6 +18,7 @@ from common.single_kernel_kafka.core.literals import (
     Status,
 )
 from common.single_kernel_kafka.managers.balancer import CruiseControlClient
+from common.single_kernel_kafka.managers.config import CRUISE_CONTROL_CONFIG_OPTIONS
 from ops import ActiveStatus
 from ops.testing import ActionFailed, Container, Context, PeerRelation, State
 from tests.unit.helpers import (
@@ -400,6 +401,19 @@ def test_balancer_manager_create_internal_topics(
             assert BALANCER_TOPICS[0] not in all_flags
 
     assert list_counter == len(BALANCER_TOPICS)  # checked for existence of all balancer topics
+
+
+def test_balancer_topics_match_cruise_control_config() -> None:
+    """The charm must create the topics that Cruise Control is configured to use."""
+    options = dict(
+        line.split("=", maxsplit=1) for line in CRUISE_CONTROL_CONFIG_OPTIONS.strip().splitlines()
+    )
+
+    assert set(BALANCER_TOPICS) == {
+        options["metric.reporter.topic"],
+        options["partition.metric.sample.store.topic"],
+        options["broker.metric.sample.store.topic"],
+    }
 
 
 @pytest.mark.parametrize("balancer", [True, False])
