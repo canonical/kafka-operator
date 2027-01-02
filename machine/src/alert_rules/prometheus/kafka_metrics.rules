@@ -105,13 +105,13 @@ groups:
       description: "The maximum lag ({{ $value }}) between the time that messages are received by the leader replica and by the follower replicas is larger than 50."
 
   - alert: TopicsNotReplicated
-    expr: count by (topic, partition) (kafka_cluster_partition_insyncreplicascount) <= 1
+    expr: min by (topic, partition) (kafka_cluster_partition_insyncreplicascount) < on(topic, partition) group_left() min by (topic, partition) (kafka_cluster_partition_replicascount)
     for: 5m
     labels:
       severity: warning
     annotations:
       summary: "Topic '{{ $labels.topic }}' in partition {{ $labels.partition }} is not replicated"
-      description: "The ISR for topic '{{ $labels.topic }}' in partition {{ $labels.partition }} is less than or equal to 1. The topic is subject to data loss if the partition goes down and data cannot be recovered."
+      description: "The ISR for topic '{{ $labels.topic }}' in partition {{ $labels.partition }} is below the configured replica count. The topic is subject to data loss if the partition goes down and data cannot be recovered."
 
 
 - name: kafka_in_sync_replicas
